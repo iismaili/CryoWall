@@ -1,0 +1,25 @@
+[package]
+name = "koru-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Platform-gated Linux adapters (fanotify, optional eBPF telemetry, optional Btrfs snapshots) for KORU"
+
+[lints]
+workspace = true
+
+[features]
+# Core workspace builds cleanly with no privileged or kernel-specific features required.
+default = []
+# Enables Linux fanotify observer adapter bindings (implementation completed in Faz 04).
+fanotify = []
+# Enables optional libbpf CO-RE eBPF telemetry adapter (implementation completed in Faz 08, ADR-002).
+ebpf = []
+# Enables optional Btrfs read-only snapshot adapter (implementation completed in Faz 09, ADR-006).
+btrfs = []
+
+[dependencies]
+koru-core.workspace = true
+koru-events.workspace = true
+serde.workspace = true

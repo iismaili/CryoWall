@@ -1,0 +1,25 @@
+schema_version = 1
+mode = "ALERT_ONLY"
+log_format = "json"
+
+[[protected_roots]]
+label = "SyntheticDocs"
+path = "/tmp/koru-synthetic-fixture/Documents"
+owner_uid = 1000
+
+[queues]
+event_queue_capacity = 4096
+max_tracked_processes = 2048
+window_secs = 30
+
+[retention]
+incident_retention_days = 30
+incident_max_mib = 50
+audit_log_retention_days = 30
+audit_log_max_mib = 20
+
+[optional_features]
+ebpf_telemetry = false
+btrfs_snapshots = false
+local_llm_explainer = false
+permission_gating = false

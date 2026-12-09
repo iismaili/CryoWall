@@ -1,0 +1,7 @@
+schema_version = 0
+mode = "SUSPEND"
+
+[[protected_roots]]
+label = "LegacyDocs"
+path = "/tmp/koru-synthetic-fixture/LegacyDocs"
+owner_uid = 1000

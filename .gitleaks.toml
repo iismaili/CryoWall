@@ -1,0 +1,12 @@
+title = "KORU Gitleaks Secret Scanning Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures with intentionally dummy redacted patterns"
+paths = [
+    '''tests/fixtures/malicious_redaction_event\.json$''',
+    '''crates/koru-events/src/sanitize\.rs$''',
+    '''crates/koru-core/src/logging\.rs$''',
+]

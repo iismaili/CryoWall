@@ -1,0 +1,16 @@
+[package]
+name = "koru-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "KORU unprivileged user-session notification and IPC relay agent skeleton (ADR-003)"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+koru-core.workspace = true
+koru-events.workspace = true
+tracing.workspace = true

@@ -1,0 +1,17 @@
+[package]
+name = "koructl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "KORU local administration and emergency inspection CLI skeleton"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+koru-core.workspace = true
+koru-events.workspace = true
+koru-platform.workspace = true
+serde_json.workspace = true

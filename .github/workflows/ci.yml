@@ -1,0 +1,119 @@
+name: CryoWall CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  secret-scan-and-fuzz-presence:
+    name: Secret Scan & Fuzz Target Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify fuzz targets exist for all parsers
+        run: |
+          for target in parse_event parse_config parse_ipc; do
+            test -f "fuzz/fuzz_targets/${target}.rs" || { echo "Missing fuzz target: ${target}"; exit 1; }
+          done
+
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: --config .gitleaks.toml
+
+  fedora-build-lint-test:
+    name: Fedora Build, Fmt, Clippy, Test, Soak & Perf Smoke
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install build essentials on Fedora
+        run: dnf install -y --setopt=install_weak_deps=False gcc git curl ca-certificates python3
+
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain from rust-toolchain.toml
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" show active-toolchain
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (default features, warnings denied)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Clippy (all optional platform features, warnings denied)
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Unit, integration, golden redaction, fuzz-smoke & soak tests
+        run: |
+          cargo test --workspace --locked
+          cargo test --workspace --all-features --locked
+
+      - name: Compile criterion micro-benchmarks
+        run: cargo bench --workspace --no-run --locked
+
+      - name: Performance & FD/RSS smoke regression gate
+        run: |
+          cargo run --release --locked -p koru-core --example bench_harness -- \
+            --events 50000 --max-p95-us 500 --min-eps 5000
+
+      - name: Verify default config is strictly non-intervening (ALERT_ONLY)
+        run: |
+          cargo run --locked -p korud -- --check-config
+          cargo run --locked -p korud -- --config tests/fixtures/valid_config_v1.toml --check-config
+          cargo run --locked -p koructl -- check-config tests/fixtures/valid_config_v1.toml
+          cargo run --locked -p koructl -- probe
+          cargo run --locked -p koru-agent -- --status
+
+  supply-chain-audit:
+    name: Supply Chain (cargo-deny & cargo-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned toolchain
+        run: rustup show active-toolchain
+
+      - name: Verify Cargo.lock is committed and up to date
+        run: cargo metadata --locked --format-version 1 > /dev/null
+
+      - name: cargo-deny (licenses ADR-009, advisories, bans, sources)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+      - name: cargo-audit (RustSec advisory DB)
+        uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  fuzz-smoke:
+    name: Fuzz Targets Compile & Deterministic Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run deterministic adversarial parser smoke suite (stable)
+        run: cargo test -p koru-core --test fuzz_smoke_tests --locked
+
+      - name: Check cargo-fuzz targets compile (nightly)
+        run: |
+          rustup toolchain install nightly --profile minimal
+          cargo +nightly check --manifest-path fuzz/Cargo.toml

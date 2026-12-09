@@ -1,0 +1,64 @@
+# KORU Phase 02 PoC — Least-privilege systemd service unit draft (for systemd-analyze security)
+[Unit]
+Description=KORU Local Ransomware Early-Response Daemon (PoC Draft)
+After=local-fs.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=notify
+ExecStart=/usr/libexec/korud --config /etc/koru/koru.toml
+Restart=on-failure
+RestartSec=2s
+WatchdogSec=30s
+TimeoutStopSec=10s
+
+# Least privilege: only what fanotify + pidfd signal + optional eBPF/Btrfs require
+# Note: CAP_BPF & CAP_PERFMON can be dropped when eBPF telemetry is disabled.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_KILL CAP_DAC_READ_SEARCH CAP_BPF CAP_PERFMON
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+# Filesystem & OS hardening
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/koru /var/log/koru /run/koru
+RuntimeDirectory=koru
+RuntimeDirectoryMode=0755
+StateDirectory=koru
+StateDirectoryMode=0700
+LogsDirectory=koru
+LogsDirectoryMode=0700
+ConfigurationDirectory=koru
+ConfigurationDirectoryMode=0700
+
+# Network & kernel isolation (zero network by default)
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=no
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @signal @file-system bpf fanotify_init fanotify_mark pidfd_open pidfd_send_signal
+UMask=0077
+
+# Resource limits (protect desktop without starving detection)
+MemoryHigh=40M
+MemoryMax=64M
+CPUWeight=80
+CPUQuota=25%
+TasksMax=32
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

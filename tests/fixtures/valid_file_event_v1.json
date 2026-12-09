@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "sequence_id": 42,
+  "event": {
+    "monotonic_ns": 1000000000,
+    "wall_time_ms": 1765000000000,
+    "source": "synthetic_test",
+    "kind": "close_write",
+    "protected_root_label": "SyntheticDocs",
+    "device_id": 2049,
+    "inode": 99001,
+    "relative_path_root_only": "quarterly_synthetic.txt",
+    "process": {
+      "pid": 25001,
+      "uid": 1000,
+      "gid": 1000,
+      "start_time_ticks": 1234567,
+      "pidfd_verified": true,
+      "untrusted_comm": "synthetic_writer",
+      "confidence": "high"
+    },
+    "is_canary": false,
+    "dropped_before": 0
+  }
+}

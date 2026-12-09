@@ -1,0 +1,34 @@
+[package]
+name = "koru-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+koru-events = { path = "../crates/koru-events" }
+koru-core = { path = "../crates/koru-core" }
+
+[[bin]]
+name = "parse_event"
+path = "fuzz_targets/parse_event.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_config"
+path = "fuzz_targets/parse_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_ipc"
+path = "fuzz_targets/parse_ipc.rs"
+test = false
+doc = false
+bench = false
