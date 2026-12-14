@@ -12,7 +12,7 @@ pub mod sanitize;
 pub use event::{
     AttributionConfidence, EVENT_SCHEMA_VERSION, EventEnvelope, EventError, EventKind, EventSource,
     FileEvent, MAX_COMM_BYTES, MAX_EVENT_JSON_BYTES, MAX_PATH_BYTES, MAX_ROOT_LABEL_BYTES,
-    ProcessIdentity,
+    NamespaceIsolation, ProcessIdentity,
 };
 pub use ipc::{
     IPC_SCHEMA_VERSION, IpcError, IpcFrame, IpcRequest, IpcResponse, MAX_IPC_FRAME_BYTES,

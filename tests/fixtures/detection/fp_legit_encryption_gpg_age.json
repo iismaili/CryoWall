@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "name": "fp_legit_encryption_gpg_age",
+  "category": "false_positive",
+  "description": "Legitimate GPG encryption of 3 documents with recognized OpenPGP header.",
+  "window_secs": 30,
+  "mode": "SUSPEND",
+  "expected": {
+    "min_peak_level": "LOW",
+    "max_peak_level": "LOW",
+    "expect_action_eligible": false
+  },
+  "steps": [
+    {
+      "event": {
+        "monotonic_ns": 200000000,
+        "wall_time_ms": 1765000000200,
+        "source": "synthetic_test",
+        "kind": "read_access",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 3001,
+        "relative_path_root_only": "tax/doc_1.pdf",
+        "process": {
+          "pid": 1003,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1003,
+          "pidfd_verified": true,
+          "untrusted_comm": "gpg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 280000000,
+        "wall_time_ms": 1765000000280,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 3101,
+        "relative_path_root_only": "tax/doc_1.pdf.gpg",
+        "process": {
+          "pid": 1003,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1003,
+          "pidfd_verified": true,
+          "untrusted_comm": "gpg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_encrypted_format",
+        "previous_file_type": null,
+        "entropy_mbits": 7970,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 400000000,
+        "wall_time_ms": 1765000000400,
+        "source": "synthetic_test",
+        "kind": "read_access",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 3002,
+        "relative_path_root_only": "tax/doc_2.pdf",
+        "process": {
+          "pid": 1003,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1003,
+          "pidfd_verified": true,
+          "untrusted_comm": "gpg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 480000000,
+        "wall_time_ms": 1765000000480,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 3102,
+        "relative_path_root_only": "tax/doc_2.pdf.gpg",
+        "process": {
+          "pid": 1003,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1003,
+          "pidfd_verified": true,
+          "untrusted_comm": "gpg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_encrypted_format",
+        "previous_file_type": null,
+        "entropy_mbits": 7970,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 600000000,
+        "wall_time_ms": 1765000000600,
+        "source": "synthetic_test",
+        "kind": "read_access",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 3003,
+        "relative_path_root_only": "tax/doc_3.pdf",
+        "process": {
+          "pid": 1003,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1003,
+          "pidfd_verified": true,
+          "untrusted_comm": "gpg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 680000000,
+        "wall_time_ms": 1765000000680,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 3103,
+        "relative_path_root_only": "tax/doc_3.pdf.gpg",
+        "process": {
+          "pid": 1003,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1003,
+          "pidfd_verified": true,
+          "untrusted_comm": "gpg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_encrypted_format",
+        "previous_file_type": null,
+        "entropy_mbits": 7970,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    }
+  ]
+}

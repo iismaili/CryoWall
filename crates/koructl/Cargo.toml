@@ -9,6 +9,10 @@ description = "KORU local administration and emergency inspection CLI skeleton"
 [lints]
 workspace = true
 
+[features]
+default = []
+fanotify = ["koru-platform/fanotify"]
+
 [dependencies]
 clap.workspace = true
 koru-core.workspace = true

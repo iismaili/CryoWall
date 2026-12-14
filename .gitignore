@@ -12,7 +12,9 @@
 perf.data*
 flamegraph*.svg
 /fuzz/artifacts/
+/fuzz/corpus/
 /dist/
 *.rpm
 *.pem
 *.key
+canary_registry.json*

@@ -18,6 +18,12 @@ pub const MAX_INCIDENT_ID_BYTES: usize = 64;
 /// Maximum number of summaries returned in a single bounded IPC page.
 pub const MAX_IPC_SUMMARIES_PER_RESPONSE: usize = 16;
 
+/// Maximum number of degraded status reasons carried in `IpcResponse::Status`.
+pub const MAX_DEGRADED_REASONS: usize = 8;
+
+/// Maximum length of each degraded status reason string.
+pub const MAX_DEGRADED_REASON_BYTES: usize = 128;
+
 /// Errors produced when parsing or validating an IPC frame.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum IpcError {
@@ -148,6 +154,22 @@ pub enum IpcResponse {
         open_suspended_count: u16,
         dropped_events_total: u64,
         ebpf_active: bool,
+        #[serde(default)]
+        kernel_overflow_total: u64,
+        #[serde(default)]
+        userspace_dropped_total: u64,
+        #[serde(default)]
+        permission_timeouts_total: u64,
+        #[serde(default)]
+        ignore_excluded_total: u64,
+        #[serde(default)]
+        privilege_degraded: bool,
+        #[serde(default)]
+        restart_recovery_pending: bool,
+        #[serde(default)]
+        active_canaries_count: u16,
+        #[serde(default)]
+        degraded_reasons: Vec<String>,
     },
     RedactedIncidents {
         items: Vec<RedactedIncidentSummary>,
@@ -238,6 +260,26 @@ impl IpcFrame {
                         field: "incident_id",
                         reason: "must be 1..=64 bytes",
                     });
+                }
+            }
+            IpcBody::Response(IpcResponse::Status {
+                degraded_reasons, ..
+            }) => {
+                if degraded_reasons.len() > MAX_DEGRADED_REASONS {
+                    return Err(IpcError::ValidationFailed {
+                        field: "degraded_reasons",
+                        reason: "exceeds MAX_DEGRADED_REASONS",
+                    });
+                }
+                for reason in degraded_reasons {
+                    if reason.len() > MAX_DEGRADED_REASON_BYTES
+                        || reason.chars().any(|c| c.is_control() || c == '\x1b')
+                    {
+                        return Err(IpcError::ValidationFailed {
+                            field: "degraded_reasons",
+                            reason: "exceeds MAX_DEGRADED_REASON_BYTES or contains control chars",
+                        });
+                    }
                 }
             }
             IpcBody::Response(IpcResponse::RedactedIncidents { items }) => {

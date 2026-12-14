@@ -11,12 +11,12 @@
 | Crate / Yol | Tür | Sorumluluk | Ayrıcalık / Güvenlik Sınırı |
 |---|---|---|---|
 | `crates/koru-events` | `lib` | Sürümlü (`schema_version = 1`) olay ve IPC şemaları (`EventEnvelope`, `IpcFrame`), kontrol-karakteri temizliği ve redaksiyon yardımcıları | Sıfır ayrıcalıklı çağrı, sıfır `unsafe`, dosya içeriği alanı yok (`DH-01`, `DH-04`) |
-| `crates/koru-core` | `lib` | Sürümlü yapılandırma & migration (`0 -> 1`), hata kataloğu (`KORU-E*`), JSON yapısal loglama, sabit kapasiteli sıcak-yol yapıları (`BoundedRingQueue`, `BoundedProcessMap`), izole test sandbox koruyucusu (`SandboxRoot`) | Varsayılan mod `ALERT_ONLY`; tüm kuyruk/haritalar üst sınırlı (`SR-DOS-01`) |
-| `crates/koru-platform` | `lib` | Opsiyonel platform adaptör arayüzleri (`fanotify`, `ebpf`, `btrfs`) ve salt-okunur `/sys` yetenek yoklaması | Tüm platform özellikleri Cargo feature bayrağı arkasında ve varsayılan kapalı (`default = []`) |
-| `crates/korud` | `bin` | Ayrıcalıklı sistem servisi iskeleti (`--check-config`, `--probe`) | Faz 03'te süreç sinyali/bloklama yok; ileride `systemd` hardening (`ADR-003`) |
+| `crates/koru-core` | `lib` | Sürümlü yapılandırma & migration (`0 -> 1`), hata kataloğu (`KORU-E*`), JSON yapısal loglama, sabit kapasiteli sıcak-yol yapıları (`BoundedRingQueue`, `BoundedProcessMap`), sıfır-bağımlılıklı FIPS 180-4 `sha256`, canary yaşam döngüsü yöneticisi (`canary/`) ve izole test sandbox koruyucusu (`SandboxRoot`) | Varsayılan mod `ALERT_ONLY`; sıfır `unsafe`; tüm kuyruk/haritalar ve canary deposu (`< 1 MiB`) üst sınırlı (`SR-DOS-01`, `ADR-005`) |
+| `crates/koru-platform` | `lib` | Linux `fanotify` gözlem adaptörü (`FAN_CLASS_NOTIF`), ayrık opt-in `PermissionEventGate`, `LinuxFileIdentityProbe` (`name_to_handle_at(2)` fallback) ve opsiyonel `ebpf`/`btrfs` yetenek yoklamaları | Platform özellikleri Cargo feature bayrağı arkasında (`default = []`); `unsafe` yalnızca `fanotify/sys.rs` ile sınırlı |
+| `crates/korud` | `bin` | Ayrıcalıklı sistem servisi (`--check-config`, `--probe`, `--observe-ms`, `--restarted`) | Varsayılan `ALERT_ONLY`, süreç sinyali/bloklama yok; ileride `systemd` hardening (`ADR-003`) |
 | `crates/koru-agent` | `bin` | Ayrıcalıksız kullanıcı oturumu ajanı iskeleti (`systemd --user`, `ADR-003`) | Yalnızca yerel Unix socket üzerinden redakte özet alır |
-| `crates/koructl` | `bin` | Yerel yönetim ve acil inceleme CLI'si (`check-config`, `probe`, `error-codes`, `emergency-status`) | Ağ dinleyicisi yok; `emergency-resume` Faz 07'de eklenecek |
-| `fuzz/` | `cargo-fuzz` | `parse_event`, `parse_config`, `parse_ipc` ayrıştırıcıları için libFuzzer hedefleri | Ana workspace'ten ayrı (`exclude = ["fuzz"]`), kararlı derlemeyi bozmaz |
+| `crates/koructl` | `bin` | Yerel yönetim ve acil inceleme CLI'si (`check-config`, `probe`, `error-codes`, `inspect-status`, `canary status\|init\|reconcile\|remove`, `emergency-status`) | Ağ dinleyicisi yok; `emergency-resume` Faz 07'de eklenecek |
+| `fuzz/` | `cargo-fuzz` | `parse_event`, `parse_config`, `parse_ipc`, `parse_fanotify`, `parse_canary_registry` ayrıştırıcıları için libFuzzer hedefleri | Ana workspace'ten ayrı (`exclude = ["fuzz"]`), kararlı derlemeyi bozmaz |
 | `tests/fixtures/` | fixture | Yalnızca sentetik TOML/JSON test girdileri | Gerçek kullanıcı dosyalarına asla dokunmaz |
 
 ---
@@ -46,6 +46,7 @@ Tüm çalışma zamanı ve test bağımlılıkları `Cargo.lock` ile kilitlidir 
 | `tracing` | runtime | `MIT` | Yapısal gözlemlenebilirlik ve redakte audit olayları | Düşük |
 | `tracing-subscriber` | runtime | `MIT` | JSON/compact yapısal log çıktısı (minimum feature seti) | Düşük |
 | `clap` | runtime | `MIT OR Apache-2.0` | `korud`, `koru-agent` ve `koructl` CLI argüman ayrıştırıcısı | Düşük |
+| `libc` | optional (`fanotify`) | `MIT OR Apache-2.0` | Yalnızca `koru-platform/src/fanotify/sys.rs` içinde Linux `fanotify_init`/`fanotify_mark`/`name_to_handle_at`/`poll`/`read`/`write` ABI bağlantısı (zaten `Cargo.lock` içindeydi) | Çok düşük (resmi Rust ABI crate'i) |
 | `criterion` | dev-only | `MIT OR Apache-2.0` | İstatistiksel sıcak-yol mikro-benchmark'ları (`default-features = false`) | Düşük (üretime girmez) |
 | `tempfile` | dev-only | `MIT OR Apache-2.0` | Gerçek kullanıcı dosyalarına dokunmayan izole sandbox test dizinleri | Çok düşük (üretime girmez) |
 
@@ -76,6 +77,10 @@ cargo test --workspace --all-features --locked
 
 # Mikro-benchmark (criterion)
 cargo bench --workspace --locked
+
+# Faz 04 & Faz 05 canlı sandbox benchmark'ları
+cargo run --release --locked -p koru-platform --features fanotify --example fanotify_bench
+cargo run --release --locked -p koru-platform --features fanotify --example canary_bench
 
 # Sistem düzeyi sentetik benchmark & FD/RSS smoke kapısı
 cargo run --release --locked -p koru-core --example bench_harness -- \

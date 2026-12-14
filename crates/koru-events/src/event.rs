@@ -20,6 +20,9 @@ pub const MAX_PATH_BYTES: usize = 4096;
 /// Maximum length of a protected root label (e.g., `Documents`).
 pub const MAX_ROOT_LABEL_BYTES: usize = 64;
 
+/// Maximum length of a redacted opaque canary identifier (e.g., `cnr-0123456789abcdef`).
+pub const MAX_CANARY_ID_BYTES: usize = 64;
+
 /// Errors produced when parsing or validating an event record.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum EventError {
@@ -60,6 +63,7 @@ pub enum EventKind {
     MovedFrom,
     MovedTo,
     OpenPerm,
+    ReadAccess,
     QueueOverflow,
     CanaryTouched,
     ProcessExec,
@@ -74,6 +78,30 @@ pub enum AttributionConfidence {
     Medium,
     Low,
     Unknown,
+}
+
+/// Process namespace / sandbox isolation classification (`SR-ATTR-03`, Faz 04).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NamespaceIsolation {
+    /// Process executes in the host root PID/mount namespace.
+    #[default]
+    Host,
+    /// Process belongs to a Flatpak sandbox (`app-flatpak-*` / `/.flatpak-info`).
+    Flatpak,
+    /// Process executes inside a container runtime (Podman, Docker, LXC, nspawn, etc.).
+    Container,
+    /// Process has multiple PIDs in `/proc/<pid>/status` `NSpid:` (nested PID namespace).
+    NestedPidNamespace,
+    /// PID could not be resolved across namespaces or exited before inspection.
+    Unresolved,
+}
+
+impl NamespaceIsolation {
+    /// Returns true if the process is isolated from the host namespace or unresolvable.
+    pub const fn is_isolated_or_unresolved(self) -> bool {
+        !matches!(self, Self::Host)
+    }
 }
 
 /// Process identity captured at event time (`SR-ID-01`, `SR-ID-02`).
@@ -94,9 +122,46 @@ pub struct ProcessIdentity {
     pub untrusted_comm: String,
     /// Confidence level of this process identity record.
     pub confidence: AttributionConfidence,
+    /// Detected PID namespace / container / Flatpak isolation context.
+    #[serde(default)]
+    pub namespace_isolation: NamespaceIsolation,
 }
 
 impl ProcessIdentity {
+    /// Constructs a safe `Unknown` identity for an unresolvable or cross-namespace PID.
+    pub fn unknown(pid: u32, namespace_isolation: NamespaceIsolation) -> Self {
+        Self {
+            pid,
+            uid: u32::MAX,
+            gid: u32::MAX,
+            start_time_ticks: None,
+            pidfd_verified: false,
+            untrusted_comm: "unknown".to_owned(),
+            confidence: AttributionConfidence::Unknown,
+            namespace_isolation,
+        }
+    }
+
+    /// Returns true only when this process has sufficient verified identity to be eligible
+    /// for policy-gated enforcement (`README.md` §4 #3 & #5, `SR-ID-01..03`).
+    ///
+    /// Unresolvable, `Low`/`Unknown` confidence, missing `start_time_ticks`, or unresolved
+    /// cross-namespace processes are strictly ineligible for automated actions.
+    pub const fn is_action_eligible(&self) -> bool {
+        if self.pid <= 1 {
+            return false;
+        }
+        if self.start_time_ticks.is_none() {
+            return false;
+        }
+        if matches!(self.namespace_isolation, NamespaceIsolation::Unresolved) {
+            return false;
+        }
+        matches!(
+            self.confidence,
+            AttributionConfidence::High | AttributionConfidence::Medium
+        )
+    }
     /// Validates bounded fields and rejects empty/oversized untrusted strings.
     pub fn validate(&self) -> Result<(), EventError> {
         if self.untrusted_comm.len() > MAX_COMM_BYTES {
@@ -147,6 +212,9 @@ pub struct FileEvent {
     pub process: Option<ProcessIdentity>,
     /// True if this event represents a canary file touch.
     pub is_canary: bool,
+    /// Opaque canary identifier used in redacted logs instead of full paths (`DATA_HANDLING.md` §2).
+    #[serde(default)]
+    pub canary_id: Option<String>,
     /// Non-zero when kernel or user-space queue drops occurred prior to this event.
     pub dropped_before: u64,
 }
@@ -185,6 +253,18 @@ impl FileEvent {
                     reason: "contains NUL byte",
                 });
             }
+        }
+        if let Some(ref cid) = self.canary_id
+            && (cid.is_empty()
+                || cid.len() > MAX_CANARY_ID_BYTES
+                || !cid
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+        {
+            return Err(EventError::ValidationFailed {
+                field: "canary_id",
+                reason: "must be 1..=64 ASCII alphanumeric, '-', or '_' characters",
+            });
         }
         if let Some(ref proc_id) = self.process {
             proc_id.validate()?;
@@ -267,8 +347,10 @@ mod tests {
                 pidfd_verified: true,
                 untrusted_comm: "editor".to_owned(),
                 confidence: AttributionConfidence::High,
+                namespace_isolation: NamespaceIsolation::Host,
             }),
             is_canary: false,
+            canary_id: None,
             dropped_before: 0,
         }
     }

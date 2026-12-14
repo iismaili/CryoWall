@@ -28,6 +28,7 @@ pub struct RedactedAuditRecord {
     pub sanitized_comm: Option<String>,
     pub confidence: AttributionConfidence,
     pub is_canary: bool,
+    pub canary_id: Option<String>,
     pub dropped_before: u64,
 }
 
@@ -60,6 +61,7 @@ impl RedactedAuditRecord {
             koru_events::EventKind::MovedFrom => "moved_from",
             koru_events::EventKind::MovedTo => "moved_to",
             koru_events::EventKind::OpenPerm => "open_perm",
+            koru_events::EventKind::ReadAccess => "read_access",
             koru_events::EventKind::QueueOverflow => "queue_overflow",
             koru_events::EventKind::CanaryTouched => "canary_touched",
             koru_events::EventKind::ProcessExec => "process_exec",
@@ -79,6 +81,7 @@ impl RedactedAuditRecord {
             sanitized_comm,
             confidence,
             is_canary: ev.is_canary,
+            canary_id: ev.canary_id.clone(),
             dropped_before: ev.dropped_before,
         }
     }
@@ -97,6 +100,7 @@ impl RedactedAuditRecord {
             sanitized_comm = ?self.sanitized_comm,
             confidence = ?self.confidence,
             is_canary = self.is_canary,
+            canary_id = ?self.canary_id,
             dropped_before = self.dropped_before,
             "normalized_event"
         );

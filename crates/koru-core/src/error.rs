@@ -45,6 +45,8 @@ pub enum ErrorCode {
     ProcessIdentityUnverified,
     /// Persistent incident journal write/integrity check failed; SUSPEND blocked.
     IncidentJournalFailure,
+    /// Canary registry corruption, symlink hazard, or lifecycle integrity failure.
+    CanaryLifecycleFailure,
     /// Test or simulator attempted to access a path outside its isolated sandbox.
     SandboxViolation,
     /// Local I/O error.
@@ -65,6 +67,7 @@ impl ErrorCode {
             Self::QueueOverflowDegraded => "KORU-E4001",
             Self::ProcessIdentityUnverified => "KORU-E5001",
             Self::IncidentJournalFailure => "KORU-E5002",
+            Self::CanaryLifecycleFailure => "KORU-E5003",
             Self::SandboxViolation => "KORU-E6001",
             Self::IoFailure => "KORU-E6002",
         }
@@ -82,6 +85,7 @@ impl ErrorCode {
             | Self::IpcInvalid
             | Self::PlatformPermissionDenied
             | Self::ProcessIdentityUnverified
+            | Self::CanaryLifecycleFailure
             | Self::SandboxViolation
             | Self::IoFailure => ErrorSeverity::Error,
         }
@@ -167,6 +171,12 @@ pub const fn error_catalog() -> &'static [ErrorCatalogEntry] {
             user_action: "Check disk space, `/var/lib/koru/incidents/` permissions, and run `emergency-status`.",
         },
         ErrorCatalogEntry {
+            code: ErrorCode::CanaryLifecycleFailure,
+            summary: "Canary metadata store failed integrity/size validation or target path posed a symlink/safety hazard.",
+            safe_fallback: "Canary mutation aborted without touching user files; visible alert emitted (`SR-CAN-03`).",
+            user_action: "Run `koructl canary reconcile` and inspect `/var/lib/koru/canary/` permissions.",
+        },
+        ErrorCatalogEntry {
             code: ErrorCode::SandboxViolation,
             summary: "Synthetic test or simulator attempted to target `/`, `$HOME`, or a path outside its sandbox root.",
             safe_fallback: "Operation aborted immediately; zero host files modified.",
@@ -235,6 +245,12 @@ pub enum KoruError {
     )]
     IncidentJournalFailure(String),
 
+    #[error(
+        "[{code}] canary lifecycle failure: {0}",
+        code = ErrorCode::CanaryLifecycleFailure
+    )]
+    CanaryLifecycleFailure(String),
+
     #[error("[{code}] sandbox violation: {0}", code = ErrorCode::SandboxViolation)]
     SandboxViolation(String),
 
@@ -256,6 +272,7 @@ impl KoruError {
             Self::QueueOverflowDegraded { .. } => ErrorCode::QueueOverflowDegraded,
             Self::ProcessIdentityUnverified(_) => ErrorCode::ProcessIdentityUnverified,
             Self::IncidentJournalFailure(_) => ErrorCode::IncidentJournalFailure,
+            Self::CanaryLifecycleFailure(_) => ErrorCode::CanaryLifecycleFailure,
             Self::SandboxViolation(_) => ErrorCode::SandboxViolation,
             Self::Io(_) => ErrorCode::IoFailure,
         }

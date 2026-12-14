@@ -3,7 +3,10 @@
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use koru_core::{BoundedProcessMap, BoundedRingQueue, RedactedAuditRecord};
+use koru_core::{
+    BoundedProcessMap, BoundedRingQueue, DetectionEngine, OperationMode, RedactedAuditRecord,
+    RiskDetectionConfig,
+};
 use koru_events::{
     AttributionConfidence, EventEnvelope, EventKind, EventSource, FileEvent, ProcessIdentity,
 };
@@ -26,8 +29,10 @@ fn sample_envelope_json() -> Vec<u8> {
             pidfd_verified: true,
             untrusted_comm: "bench_writer".to_owned(),
             confidence: AttributionConfidence::High,
+            namespace_isolation: koru_events::NamespaceIsolation::Host,
         }),
         is_canary: false,
+        canary_id: None,
         dropped_before: 0,
     };
     let env = EventEnvelope::new(1, ev).expect("valid");
@@ -56,6 +61,24 @@ fn bench_hot_path(c: &mut Criterion) {
             if let Some(v) = q.pop() {
                 map.upsert((v % 1024) as u32, v, v.saturating_mul(1000));
             }
+        });
+    });
+
+    c.bench_function("detection_engine_evaluate", |b| {
+        let mut engine = DetectionEngine::new(
+            RiskDetectionConfig::default(),
+            OperationMode::AlertOnly,
+            2048,
+            30,
+        )
+        .expect("engine");
+        let mut seq = 0u64;
+        b.iter(|| {
+            seq = seq.wrapping_add(1);
+            let mut ev = env.event.clone();
+            ev.monotonic_ns = seq.saturating_mul(100_000);
+            ev.inode = Some(seq % 256);
+            black_box(engine.evaluate(black_box(&ev), None, None, None));
         });
     });
 }

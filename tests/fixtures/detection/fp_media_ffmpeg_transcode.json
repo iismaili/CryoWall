@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "name": "fp_media_ffmpeg_transcode",
+  "category": "false_positive",
+  "description": "Legitimate ffmpeg transcoding 3 high-entropy MP4 clips inside Videos.",
+  "window_secs": 30,
+  "mode": "SUSPEND",
+  "expected": {
+    "min_peak_level": "LOW",
+    "max_peak_level": "LOW",
+    "expect_action_eligible": false
+  },
+  "steps": [
+    {
+      "event": {
+        "monotonic_ns": 1100000000,
+        "wall_time_ms": 1765000001100,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2001,
+        "relative_path_root_only": "renders/clip_1.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 1200000000,
+        "wall_time_ms": 1765000001200,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2001,
+        "relative_path_root_only": "renders/clip_1.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 1300000000,
+        "wall_time_ms": 1765000001300,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2001,
+        "relative_path_root_only": "renders/clip_1.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 2100000000,
+        "wall_time_ms": 1765000002100,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2002,
+        "relative_path_root_only": "renders/clip_2.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 2200000000,
+        "wall_time_ms": 1765000002200,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2002,
+        "relative_path_root_only": "renders/clip_2.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 2300000000,
+        "wall_time_ms": 1765000002300,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2002,
+        "relative_path_root_only": "renders/clip_2.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 3100000000,
+        "wall_time_ms": 1765000003100,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2003,
+        "relative_path_root_only": "renders/clip_3.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 3200000000,
+        "wall_time_ms": 1765000003200,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2003,
+        "relative_path_root_only": "renders/clip_3.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 3300000000,
+        "wall_time_ms": 1765000003300,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Videos",
+        "device_id": 2049,
+        "inode": 2003,
+        "relative_path_root_only": "renders/clip_3.mp4",
+        "process": {
+          "pid": 1002,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1002,
+          "pidfd_verified": true,
+          "untrusted_comm": "ffmpeg",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "inherently_compressed_media",
+        "previous_file_type": null,
+        "entropy_mbits": 7940,
+        "delta_mbits": null,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": true,
+        "magic_destroyed": false
+      }
+    }
+  ]
+}

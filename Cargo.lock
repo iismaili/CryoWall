@@ -354,7 +354,11 @@ version = "0.1.0"
 dependencies = [
  "koru-core",
  "koru-events",
+ "libc",
  "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]

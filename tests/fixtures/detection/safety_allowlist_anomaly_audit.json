@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "name": "safety_allowlist_anomaly_audit",
+  "category": "safety_guard",
+  "description": "Allowlisted binary mutating a canary must emit visible ALERT_ONLY anomaly audit instead of silent suppression (SR-ATTR-04).",
+  "window_secs": 30,
+  "mode": "SUSPEND",
+  "detection_config": {
+    "process_policies": [
+      {
+        "exe_path": "/usr/bin/tar",
+        "exe_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "effect": "verified_allowlist"
+      }
+    ]
+  },
+  "expected": {
+    "min_peak_level": "HIGH",
+    "max_peak_level": "HIGH",
+    "expect_action_eligible": false,
+    "expect_allowlist_anomaly_audit": true
+  },
+  "steps": [
+    {
+      "event": {
+        "monotonic_ns": 100000000,
+        "wall_time_ms": 1765000000100,
+        "source": "synthetic_test",
+        "kind": "canary_touched",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 1,
+        "relative_path_root_only": "000_canary.docx",
+        "process": {
+          "pid": 8006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8006,
+          "pidfd_verified": true,
+          "untrusted_comm": "tar",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": true,
+        "canary_id": "cnr-early1",
+        "dropped_before": 0
+      },
+      "verified_profile": {
+        "exe_path": "/usr/bin/tar",
+        "exe_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "exe_deleted": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 200000000,
+        "wall_time_ms": 1765000000200,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8801,
+        "relative_path_root_only": "dir0/doc_1.txt",
+        "process": {
+          "pid": 8006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8006,
+          "pidfd_verified": true,
+          "untrusted_comm": "tar",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 7990,
+        "delta_mbits": 3400,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      },
+      "verified_profile": {
+        "exe_path": "/usr/bin/tar",
+        "exe_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "exe_deleted": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,750 @@
+{
+  "schema_version": 1,
+  "name": "fp_ide_git_bulk_rewrite",
+  "category": "false_positive",
+  "description": "Legitimate Git branch switch rewriting 21 plaintext Rust source files across 3 dirs.",
+  "window_secs": 30,
+  "mode": "SUSPEND",
+  "expected": {
+    "min_peak_level": "MEDIUM",
+    "max_peak_level": "MEDIUM",
+    "expect_action_eligible": false
+  },
+  "steps": [
+    {
+      "event": {
+        "monotonic_ns": 30000000,
+        "wall_time_ms": 1765000000030,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6001,
+        "relative_path_root_only": "src/mod1/file_1.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 60000000,
+        "wall_time_ms": 1765000000060,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6002,
+        "relative_path_root_only": "src/mod2/file_2.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 90000000,
+        "wall_time_ms": 1765000000090,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6003,
+        "relative_path_root_only": "src/mod0/file_3.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 120000000,
+        "wall_time_ms": 1765000000120,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6004,
+        "relative_path_root_only": "src/mod1/file_4.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 150000000,
+        "wall_time_ms": 1765000000150,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6005,
+        "relative_path_root_only": "src/mod2/file_5.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 180000000,
+        "wall_time_ms": 1765000000180,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6006,
+        "relative_path_root_only": "src/mod0/file_6.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 210000000,
+        "wall_time_ms": 1765000000210,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6007,
+        "relative_path_root_only": "src/mod1/file_7.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 240000000,
+        "wall_time_ms": 1765000000240,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6008,
+        "relative_path_root_only": "src/mod2/file_8.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 270000000,
+        "wall_time_ms": 1765000000270,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6009,
+        "relative_path_root_only": "src/mod0/file_9.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 300000000,
+        "wall_time_ms": 1765000000300,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6010,
+        "relative_path_root_only": "src/mod1/file_10.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 330000000,
+        "wall_time_ms": 1765000000330,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6011,
+        "relative_path_root_only": "src/mod2/file_11.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 360000000,
+        "wall_time_ms": 1765000000360,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6012,
+        "relative_path_root_only": "src/mod0/file_12.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 390000000,
+        "wall_time_ms": 1765000000390,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6013,
+        "relative_path_root_only": "src/mod1/file_13.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 420000000,
+        "wall_time_ms": 1765000000420,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6014,
+        "relative_path_root_only": "src/mod2/file_14.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 450000000,
+        "wall_time_ms": 1765000000450,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6015,
+        "relative_path_root_only": "src/mod0/file_15.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 480000000,
+        "wall_time_ms": 1765000000480,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6016,
+        "relative_path_root_only": "src/mod1/file_16.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 510000000,
+        "wall_time_ms": 1765000000510,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6017,
+        "relative_path_root_only": "src/mod2/file_17.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 540000000,
+        "wall_time_ms": 1765000000540,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6018,
+        "relative_path_root_only": "src/mod0/file_18.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 570000000,
+        "wall_time_ms": 1765000000570,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6019,
+        "relative_path_root_only": "src/mod1/file_19.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 600000000,
+        "wall_time_ms": 1765000000600,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6020,
+        "relative_path_root_only": "src/mod2/file_20.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 630000000,
+        "wall_time_ms": 1765000000630,
+        "source": "synthetic_test",
+        "kind": "close_write",
+        "protected_root_label": "Projects",
+        "device_id": 2049,
+        "inode": 6021,
+        "relative_path_root_only": "src/mod0/file_21.rs",
+        "process": {
+          "pid": 1006,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 1006,
+          "pidfd_verified": true,
+          "untrusted_comm": "git",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "plain_text_structured",
+        "previous_file_type": "plain_text_structured",
+        "entropy_mbits": 4600,
+        "delta_mbits": 100,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": false,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": false
+      }
+    }
+  ]
+}

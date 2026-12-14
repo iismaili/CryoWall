@@ -5,14 +5,21 @@
 //! Platform-specific backends (`fanotify`, `ebpf`, `btrfs`) are gated behind Cargo feature flags
 //! and always expose an explicit fallback state rather than failing silently.
 
+pub mod attribution;
 pub mod btrfs;
+pub mod canary_probe;
 pub mod ebpf;
 pub mod fanotify;
+
+pub use attribution::LinuxProcAttributionProvider;
+pub use canary_probe::LinuxFileIdentityProbe;
 
 use std::fs;
 use std::path::Path;
 
 use serde::Serialize;
+
+use crate::fanotify::{FanotifyRuntimeProbe, probe_fanotify_runtime};
 
 /// Runtime status of an optional platform capability.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -41,6 +48,7 @@ pub struct PlatformCapabilities {
     pub fanotify_state: AdapterState,
     pub ebpf_state: AdapterState,
     pub btrfs_state: AdapterState,
+    pub fanotify_probe: FanotifyRuntimeProbe,
 }
 
 /// Probes local kernel/platform readiness using read-only `/sys` checks.
@@ -52,9 +60,11 @@ pub fn probe_platform_capabilities() -> PlatformCapabilities {
     let ebpf_compiled = cfg!(feature = "ebpf");
     let btrfs_compiled = cfg!(feature = "btrfs");
 
+    let fanotify_probe = probe_fanotify_runtime();
+
     let fanotify_state = if !fanotify_compiled {
         AdapterState::FeatureDisabled
-    } else if cfg!(target_os = "linux") {
+    } else if cfg!(target_os = "linux") && fanotify_probe.notif_dfid_name_supported {
         AdapterState::Available
     } else {
         AdapterState::FallbackUnavailable
@@ -87,6 +97,7 @@ pub fn probe_platform_capabilities() -> PlatformCapabilities {
         fanotify_state,
         ebpf_state,
         btrfs_state,
+        fanotify_probe,
     }
 }
 

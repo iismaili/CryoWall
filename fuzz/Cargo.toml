@@ -11,6 +11,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 koru-events = { path = "../crates/koru-events" }
 koru-core = { path = "../crates/koru-core" }
+koru-platform = { path = "../crates/koru-platform" }
 
 [[bin]]
 name = "parse_event"
@@ -29,6 +30,34 @@ bench = false
 [[bin]]
 name = "parse_ipc"
 path = "fuzz_targets/parse_ipc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_fanotify"
+path = "fuzz_targets/parse_fanotify.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_canary_registry"
+path = "fuzz_targets/parse_canary_registry.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_replay_scenario"
+path = "fuzz_targets/parse_replay_scenario.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_proc_attribution"
+path = "fuzz_targets/parse_proc_attribution.rs"
 test = false
 doc = false
 bench = false

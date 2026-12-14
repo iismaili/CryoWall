@@ -23,13 +23,13 @@
 | Yol | Açıklama |
 |---|---|
 | `crates/koru-events` | Sürümlü (`v1`), sabit boyutlu olay/IPC şemaları ve kontrol-karakteri/yol/sır redaksiyon yardımcıları |
-| `crates/koru-core` | Sürümlü yapılandırma ve `0 -> 1` migration, hata kataloğu (`KORU-E1001`..`E6002`), JSON yapısal loglama, sabit kapasiteli kuyruk/pencere yapıları, sentetik test sandbox koruyucusu |
-| `crates/koru-platform` | Opsiyonel Cargo feature bayrakları (`fanotify`, `ebpf`, `btrfs`) arkasındaki Linux adaptör arayüzleri ve salt-okunur yetenek yoklaması |
-| `crates/korud` | Ayrıcalıklı sistem servisi iskeleti (`--check-config`, `--probe`) |
+| `crates/koru-core` | Sürümlü yapılandırma ve `0 -> 1` migration, hata kataloğu (`KORU-E1001`..`E6002`), JSON yapısal loglama, sabit kapasiteli kuyruk/pencere yapıları, canary yaşam döngüsü (`canary/`), O(1) davranışsal risk motoru ve sınırlı entropi örnekleyici (`detection/`), sıcak yol dışı kaynak atfı (`attribution/`), saf Rust SHA-256 ve sentetik test sandbox koruyucusu |
+| `crates/koru-platform` | Opsiyonel Cargo feature bayrakları (`fanotify`, `ebpf`, `btrfs`) arkasındaki Linux `fanotify` gözlem/izin/fail-safe adaptörü, `/proc`+`rpm` kaynak atfı toplayıcısı, canary `name_to_handle_at` yoklaması ve salt-okunur yetenek yoklaması |
+| `crates/korud` | Ayrıcalıklı sistem servisi (`--check-config`, `--probe`, `--observe-ms`, `--restarted`) |
 | `crates/koru-agent` | Ayrıcalıksız kullanıcı oturumu ajanı iskeleti (`systemd --user`, yerel Unix socket) |
-| `crates/koructl` | Yerel CLI (`check-config`, `probe`, `error-codes`, `emergency-status`) |
-| `fuzz/` | `parse_event`, `parse_config` ve `parse_ipc` ayrıştırıcıları için `cargo-fuzz` hedefleri |
-| `tests/fixtures/` | Yalnızca sentetik yapılandırma, olay ve redaksiyon test girdileri |
+| `crates/koructl` | Yerel CLI (`check-config`, `probe`, `error-codes`, `canary`, `emergency-status`) |
+| `fuzz/` | `parse_event`, `parse_config`, `parse_ipc`, `parse_fanotify`, `parse_canary_registry`, `parse_replay_scenario` ve `parse_proc_attribution` için `cargo-fuzz` hedefleri |
+| `tests/fixtures/` | Sentetik yapılandırma, olay, redaksiyon ve Faz 06 deterministik FP/FN replay senaryo setleri (`tests/fixtures/detection/`) |
 | `poc/` | Linux `fanotify`, `pidfd`, `SO_PEERCRED` IPC, `systemd` hardening ve tek kullanımlık Fedora VM fizibilite PoC'leri |
 | `docs/` | Ürün kapsamı, tehdit modeli, güvenlik gereksinimleri, KVKK/GDPR veri envanteri, mimari karar kayıtları (`docs/adr/`), hata kataloğu ve geliştirme rehberi |
 
@@ -73,8 +73,10 @@ cargo audit
 - [x] Tehdit modeli, güvenlik gereksinimleri ve gizlilik veri envanteri (`docs/THREAT_MODEL.md`, `docs/SECURITY_REQUIREMENTS.md`, `docs/DATA_HANDLING.md`)
 - [x] Teknik fizibilite PoC'leri ve mimari karar kayıtları (`poc/`, `docs/adr/ADR-001..010`, `docs/SUPPORT_MATRIX.md`)
 - [x] Derlenebilir Rust workspace, yapılandırma/olay/IPC şemaları, redaksiyon/soak/fuzz/benchmark altyapısı ve CI iş akışı (`.github/workflows/ci.yml`)
-- [ ] Linux `fanotify` canlı dosya olayı toplayıcısı (sonraki aşama)
-- [ ] Canary yönetimi, davranışsal risk motoru, `pidfd` müdahale/kurtarma ve opsiyonel eBPF/Btrfs katmanları
+- [x] Linux `fanotify` canlı dosya olayı toplayıcısı, kuyruk taşması / izin zaman aşımı fail-safe ve süreç kimlik önbelleği (`docs/EVENT_MODEL.md`, `docs/FANOTIFY_LIMITATIONS.md`)
+- [x] Canary yaşam döngüsü yönetimi, self-trigger bastırma, crash/restart uzlaştırma ve doğrulanmış kaldırma (`docs/CANARY_DESIGN.md`, `docs/adr/ADR-005-canary-yerlesimi-ve-izin-modeli.md`)
+- [x] Açıklanabilir O(1) davranışsal risk motoru, sınırlı entropi/magic-byte örneklemesi ve sıcak yol dışı kaynak atfı (`docs/DETECTION_MODEL.md`, `docs/ATTRIBUTION_MODEL.md`, `docs/adr/ADR-011-kaynak-atfi-kanit-modeli-ve-guven-duzeyleri.md`)
+- [ ] `pidfd` müdahale/kurtarma motoru (opt-in suspend/resume, kalıcı incident günlüğü, acil kurtarma) ve opsiyonel eBPF/Btrfs/CLI/LLM katmanları
 
 ---
 

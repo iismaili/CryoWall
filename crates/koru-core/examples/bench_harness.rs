@@ -86,8 +86,10 @@ fn main() -> ExitCode {
             pidfd_verified: true,
             untrusted_comm: "bench_gen".to_owned(),
             confidence: AttributionConfidence::High,
+            namespace_isolation: koru_events::NamespaceIsolation::Host,
         }),
         is_canary: false,
+        canary_id: None,
         dropped_before: 0,
     };
     let sample_env = EventEnvelope::new(1, sample_ev).expect("valid");

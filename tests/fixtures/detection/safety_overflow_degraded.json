@@ -1,0 +1,382 @@
+{
+  "schema_version": 1,
+  "name": "safety_overflow_degraded",
+  "category": "safety_guard",
+  "description": "Event drop/overflow in window downgrades confidence and disables action_eligible.",
+  "window_secs": 30,
+  "mode": "SUSPEND",
+  "expected": {
+    "min_peak_level": "CRITICAL",
+    "max_peak_level": "CRITICAL",
+    "expect_action_eligible": false,
+    "expect_telemetry_degraded": true
+  },
+  "steps": [
+    {
+      "event": {
+        "monotonic_ns": 100000000,
+        "wall_time_ms": 1765000000100,
+        "source": "synthetic_test",
+        "kind": "queue_overflow",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 0,
+        "relative_path_root_only": null,
+        "process": null,
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 5
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 200000000,
+        "wall_time_ms": 1765000000200,
+        "source": "synthetic_test",
+        "kind": "canary_touched",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 1,
+        "relative_path_root_only": "000_canary.docx",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": true,
+        "canary_id": "cnr-early1",
+        "dropped_before": 5
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7985,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 250000000,
+        "wall_time_ms": 1765000000250,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8701,
+        "relative_path_root_only": "dir1/doc_1.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 300000000,
+        "wall_time_ms": 1765000000300,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8702,
+        "relative_path_root_only": "dir2/doc_2.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 350000000,
+        "wall_time_ms": 1765000000350,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8703,
+        "relative_path_root_only": "dir0/doc_3.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 400000000,
+        "wall_time_ms": 1765000000400,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8704,
+        "relative_path_root_only": "dir1/doc_4.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 450000000,
+        "wall_time_ms": 1765000000450,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8705,
+        "relative_path_root_only": "dir2/doc_5.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 500000000,
+        "wall_time_ms": 1765000000500,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8706,
+        "relative_path_root_only": "dir0/doc_6.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 550000000,
+        "wall_time_ms": 1765000000550,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8707,
+        "relative_path_root_only": "dir1/doc_7.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 600000000,
+        "wall_time_ms": 1765000000600,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8708,
+        "relative_path_root_only": "dir2/doc_8.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    },
+    {
+      "event": {
+        "monotonic_ns": 650000000,
+        "wall_time_ms": 1765000000650,
+        "source": "synthetic_test",
+        "kind": "moved_to",
+        "protected_root_label": "Documents",
+        "device_id": 2049,
+        "inode": 8709,
+        "relative_path_root_only": "dir0/doc_9.docx.locked",
+        "process": {
+          "pid": 8005,
+          "uid": 1000,
+          "gid": 1000,
+          "start_time_ticks": 8005,
+          "pidfd_verified": true,
+          "untrusted_comm": "sim_drop",
+          "confidence": "high",
+          "namespace_isolation": "host"
+        },
+        "is_canary": false,
+        "canary_id": null,
+        "dropped_before": 0
+      },
+      "entropy": {
+        "file_type": "unknown_opaque",
+        "previous_file_type": "document_container_zip",
+        "entropy_mbits": 7980,
+        "delta_mbits": 2200,
+        "bytes_sampled": 4096,
+        "is_suspicious_high_entropy": true,
+        "is_benign_high_entropy": false,
+        "magic_destroyed": true
+      }
+    }
+  ]
+}

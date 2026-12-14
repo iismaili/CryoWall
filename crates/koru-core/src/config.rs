@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::attribution::AttributionConfig;
+use crate::detection::config::DetectionConfig;
 use crate::error::KoruError;
 
 /// Current configuration schema version.
@@ -11,6 +13,35 @@ pub const CONFIG_SCHEMA_VERSION: u16 = 1;
 
 /// Hard upper limit on protected root entries in MVP.
 pub const MAX_PROTECTED_ROOTS: usize = 32;
+
+/// Hard upper limit on explicit user-configured excluded paths.
+pub const MAX_EXCLUDED_PATHS: usize = 64;
+
+/// Bounds for reusable `fanotify` event read buffer (`4 KiB..=64 KiB`, default `16 KiB`).
+pub const MIN_READ_BUFFER_BYTES: usize = 4096;
+pub const DEFAULT_READ_BUFFER_BYTES: usize = 16_384;
+pub const MAX_READ_BUFFER_BYTES: usize = 65_536;
+
+/// Bounds for hot-path batch drain size (`1..=4096`, default `256`).
+pub const DEFAULT_MAX_BATCH_EVENTS: usize = 256;
+pub const MAX_BATCH_EVENTS_LIMIT: usize = 4096;
+
+/// ADR-008 hard cap for opt-in permission event response deadline (`5..=50 ms`).
+pub const MIN_PERMISSION_DEADLINE_MS: u64 = 5;
+pub const MAX_PERMISSION_DEADLINE_MS: u64 = 50;
+
+/// Hard cap for concurrent in-flight opt-in permission evaluations (`1..=256`).
+pub const DEFAULT_PERMISSION_MAX_INFLIGHT: usize = 64;
+pub const MAX_PERMISSION_INFLIGHT_LIMIT: usize = 256;
+
+/// Default internal KORU directories always excluded from monitoring to prevent feedback loops.
+pub fn default_koru_internal_exclusions() -> Vec<PathBuf> {
+    vec![
+        PathBuf::from("/var/lib/koru"),
+        PathBuf::from("/var/log/koru"),
+        PathBuf::from("/run/koru"),
+    ]
+}
 
 /// Hard upper limit on in-memory hot-path event queue capacity (`SR-DOS-01`).
 pub const MAX_EVENT_QUEUE_CAPACITY: usize = 65_536;
@@ -21,6 +52,19 @@ pub const MAX_TRACKED_PROCESSES: usize = 16_384;
 /// Hard upper limit on incident retention days (`DATA_HANDLING.md` §2).
 pub const MIN_RETENTION_DAYS: u16 = 7;
 pub const MAX_RETENTION_DAYS: u16 = 90;
+
+/// Canary lifecycle hard bounds (`ADR-005`, Faz 05).
+pub const MAX_CANARIES_PER_ROOT: u8 = 4;
+pub const DEFAULT_CANARIES_PER_ROOT: u8 = 2;
+pub const MAX_TOTAL_CANARIES: u16 = 64;
+pub const DEFAULT_MAX_TOTAL_CANARIES: u16 = 32;
+pub const MIN_CANARY_SIZE_BYTES: usize = 512;
+pub const DEFAULT_CANARY_SIZE_BYTES: usize = 2048;
+pub const MAX_CANARY_SIZE_BYTES: usize = 16_384;
+pub const MIN_RECREATE_COOLDOWN_SECS: u64 = 10;
+pub const DEFAULT_RECREATE_COOLDOWN_SECS: u64 = 60;
+pub const MAX_RECREATE_COOLDOWN_SECS: u64 = 3600;
+pub const MAX_CANARY_SUBDIR_BYTES: usize = 256;
 
 /// KORU operational enforcement mode.
 ///
@@ -66,6 +110,47 @@ pub struct ProtectedRootConfig {
     pub path: PathBuf,
     /// Explicit local UID whose consent authorizes monitoring this directory.
     pub owner_uid: u32,
+    /// Optional user-selected relative subdirectory inside `path` for canary placement (`ADR-005`).
+    #[serde(default)]
+    pub canary_subdir: Option<PathBuf>,
+}
+
+/// Bounded canary lifecycle policy (`ADR-005`, `SR-CAN-01..03`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CanaryConfig {
+    /// Whether canary generation & verification is enabled for configured protected roots.
+    pub enabled: bool,
+    /// Number of decoy files placed per protected root (`1..=4`, default `2`: early + late).
+    pub canaries_per_root: u8,
+    /// Hard global ceiling on total active canaries across all roots (`1..=64`, default `32`).
+    pub max_total_canaries: u16,
+    /// Target decoy file size in bytes (`512..=16384`, default `2048`).
+    pub canary_size_bytes: usize,
+    /// Whether read-only canary access emits a low-priority notice (default `false` per `SR-CAN-02`).
+    /// Never triggers `SUSPEND` alone.
+    pub alert_on_read: bool,
+    /// Whether KORU safely recreates a canary after unauthorized deletion (cooldown-gated).
+    pub recreate_on_unauthorized_delete: bool,
+    /// Minimum cooldown seconds between recreations for the same canary slot (`10..=3600`).
+    pub recreate_cooldown_secs: u64,
+    /// Root-only directory storing persisted canary metadata (`< 1 MiB`, `DATA_HANDLING.md` §4).
+    pub metadata_dir: PathBuf,
+}
+
+impl Default for CanaryConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            canaries_per_root: DEFAULT_CANARIES_PER_ROOT,
+            max_total_canaries: DEFAULT_MAX_TOTAL_CANARIES,
+            canary_size_bytes: DEFAULT_CANARY_SIZE_BYTES,
+            alert_on_read: false,
+            recreate_on_unauthorized_delete: true,
+            recreate_cooldown_secs: DEFAULT_RECREATE_COOLDOWN_SECS,
+            metadata_dir: PathBuf::from("/var/lib/koru/canary"),
+        }
+    }
 }
 
 /// Bounded hot-path queue and window limits (`SR-DOS-01`).
@@ -78,6 +163,14 @@ pub struct QueueLimitsConfig {
     pub max_tracked_processes: usize,
     /// Sliding detection window in seconds (monotonic clock).
     pub window_secs: u64,
+    /// Reusable aligned `fanotify` read buffer size in bytes (`4096..=65536`).
+    pub read_buffer_bytes: usize,
+    /// Maximum normalized events drained per batch iteration (`1..=4096`).
+    pub max_batch_events: usize,
+    /// ADR-008 response deadline (ms) for opt-in permission gating (`5..=50`).
+    pub permission_deadline_ms: u64,
+    /// Maximum concurrent in-flight permission evaluations (`1..=256`).
+    pub permission_max_inflight: usize,
 }
 
 impl Default for QueueLimitsConfig {
@@ -86,6 +179,10 @@ impl Default for QueueLimitsConfig {
             event_queue_capacity: 4096,
             max_tracked_processes: 2048,
             window_secs: 30,
+            read_buffer_bytes: DEFAULT_READ_BUFFER_BYTES,
+            max_batch_events: DEFAULT_MAX_BATCH_EVENTS,
+            permission_deadline_ms: MAX_PERMISSION_DEADLINE_MS,
+            permission_max_inflight: DEFAULT_PERMISSION_MAX_INFLIGHT,
         }
     }
 }
@@ -141,10 +238,19 @@ pub struct KoruConfig {
     /// Default empty: user must explicitly opt in to protected roots (`README.md` §4 #1).
     #[serde(default)]
     pub protected_roots: Vec<ProtectedRootConfig>,
+    /// Optional explicit directory exclusions (e.g. build caches) applied via ignore masks.
+    #[serde(default)]
+    pub excluded_paths: Vec<PathBuf>,
     #[serde(default)]
     pub queues: QueueLimitsConfig,
     #[serde(default)]
     pub retention: RetentionConfig,
+    #[serde(default)]
+    pub canary: CanaryConfig,
+    #[serde(default)]
+    pub detection: DetectionConfig,
+    #[serde(default)]
+    pub attribution: AttributionConfig,
     #[serde(default)]
     pub optional_features: OptionalFeaturesConfig,
 }
@@ -156,8 +262,12 @@ impl Default for KoruConfig {
             mode: OperationMode::AlertOnly,
             log_format: LogFormat::Json,
             protected_roots: Vec::new(),
+            excluded_paths: Vec::new(),
             queues: QueueLimitsConfig::default(),
             retention: RetentionConfig::default(),
+            canary: CanaryConfig::default(),
+            detection: DetectionConfig::default(),
+            attribution: AttributionConfig::default(),
             optional_features: OptionalFeaturesConfig::default(),
         }
     }
@@ -223,6 +333,24 @@ impl KoruConfig {
                     root.label
                 )));
             }
+            if let Some(ref subdir) = root.canary_subdir {
+                validate_canary_subdir(subdir, &root.label)?;
+            }
+        }
+
+        if self.excluded_paths.len() > MAX_EXCLUDED_PATHS {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "excluded_paths count {} exceeds maximum {MAX_EXCLUDED_PATHS}",
+                self.excluded_paths.len()
+            )));
+        }
+
+        for excluded in &self.excluded_paths {
+            if !excluded.is_absolute() || excluded == std::path::Path::new("/") {
+                return Err(KoruError::ConfigSafetyViolation(
+                    "excluded_paths entries must be non-root absolute paths".to_owned(),
+                ));
+            }
         }
 
         if self.queues.event_queue_capacity == 0
@@ -247,6 +375,37 @@ impl KoruConfig {
             ));
         }
 
+        if !(MIN_READ_BUFFER_BYTES..=MAX_READ_BUFFER_BYTES).contains(&self.queues.read_buffer_bytes)
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "read_buffer_bytes must be {MIN_READ_BUFFER_BYTES}..={MAX_READ_BUFFER_BYTES}"
+            )));
+        }
+
+        if self.queues.max_batch_events == 0
+            || self.queues.max_batch_events > MAX_BATCH_EVENTS_LIMIT
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "max_batch_events must be 1..={MAX_BATCH_EVENTS_LIMIT}"
+            )));
+        }
+
+        if !(MIN_PERMISSION_DEADLINE_MS..=MAX_PERMISSION_DEADLINE_MS)
+            .contains(&self.queues.permission_deadline_ms)
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "permission_deadline_ms must be {MIN_PERMISSION_DEADLINE_MS}..={MAX_PERMISSION_DEADLINE_MS}"
+            )));
+        }
+
+        if self.queues.permission_max_inflight == 0
+            || self.queues.permission_max_inflight > MAX_PERMISSION_INFLIGHT_LIMIT
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "permission_max_inflight must be 1..={MAX_PERMISSION_INFLIGHT_LIMIT}"
+            )));
+        }
+
         if !(MIN_RETENTION_DAYS..=MAX_RETENTION_DAYS)
             .contains(&self.retention.incident_retention_days)
             || !(MIN_RETENTION_DAYS..=MAX_RETENTION_DAYS)
@@ -269,8 +428,81 @@ impl KoruConfig {
             ));
         }
 
+        if self.canary.canaries_per_root == 0
+            || self.canary.canaries_per_root > MAX_CANARIES_PER_ROOT
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "canary.canaries_per_root must be 1..={MAX_CANARIES_PER_ROOT}"
+            )));
+        }
+
+        if self.canary.max_total_canaries == 0
+            || self.canary.max_total_canaries > MAX_TOTAL_CANARIES
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "canary.max_total_canaries must be 1..={MAX_TOTAL_CANARIES}"
+            )));
+        }
+
+        if !(MIN_CANARY_SIZE_BYTES..=MAX_CANARY_SIZE_BYTES).contains(&self.canary.canary_size_bytes)
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "canary.canary_size_bytes must be {MIN_CANARY_SIZE_BYTES}..={MAX_CANARY_SIZE_BYTES}"
+            )));
+        }
+
+        if !(MIN_RECREATE_COOLDOWN_SECS..=MAX_RECREATE_COOLDOWN_SECS)
+            .contains(&self.canary.recreate_cooldown_secs)
+        {
+            return Err(KoruError::ConfigSafetyViolation(format!(
+                "canary.recreate_cooldown_secs must be {MIN_RECREATE_COOLDOWN_SECS}..={MAX_RECREATE_COOLDOWN_SECS}"
+            )));
+        }
+
+        if !self.canary.metadata_dir.is_absolute()
+            || self.canary.metadata_dir == std::path::Path::new("/")
+        {
+            return Err(KoruError::ConfigSafetyViolation(
+                "canary.metadata_dir must be a non-root absolute path".to_owned(),
+            ));
+        }
+
+        self.detection.validate()?;
+        self.attribution.validate()?;
+
         Ok(())
     }
+}
+
+fn validate_canary_subdir(subdir: &std::path::Path, root_label: &str) -> Result<(), KoruError> {
+    let raw = subdir.to_string_lossy();
+    if raw.is_empty()
+        || raw.len() > MAX_CANARY_SUBDIR_BYTES
+        || raw.contains('\0')
+        || raw.chars().any(|c| c.is_control() || c == '\x1b')
+    {
+        return Err(KoruError::ConfigSafetyViolation(format!(
+            "canary_subdir for root '{root_label}' must be 1..={MAX_CANARY_SUBDIR_BYTES} safe characters"
+        )));
+    }
+    if subdir.is_absolute() {
+        return Err(KoruError::ConfigSafetyViolation(format!(
+            "canary_subdir for root '{root_label}' must be relative to the protected root"
+        )));
+    }
+    for comp in subdir.components() {
+        match comp {
+            std::path::Component::Normal(_) | std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                return Err(KoruError::ConfigSafetyViolation(format!(
+                    "canary_subdir for root '{root_label}' cannot traverse outside protected root"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn is_forbidden_system_root(path: &std::path::Path) -> bool {
