@@ -1,4 +1,4 @@
-# KORU — Faz 02 Teknik Fizibilite ve PoC Sonuçları
+# CyroWall — Faz 02 Teknik Fizibilite ve PoC Sonuçları
 
 **Faz:** 02 — Teknik fizibilite ve mimari PoC  
 **Tarih:** 2026-12-09  
@@ -16,7 +16,7 @@
 |---|---|---|
 | **Dağıtım** | Fedora Linux 45 (KDE Plasma Desktop Edition) | Fedora Workstation (KDE Plasma) tek kullanımlık VM |
 | **Çekirdek** | `7.3.8-300.fc45.x86_64` (`#1 SMP PREEMPT_DYNAMIC`) | Fedora varsayılan çekirdek (Linux 6.2+ / 7.x) |
-| **Dosya sistemi** | `tmpfs` (`/tmp/koru-poc-*`) | `btrfs` (root/home) + loopback `ext4`/`btrfs` |
+| **Dosya sistemi** | `tmpfs` (`/tmp/cyrowall-poc-*`) | `btrfs` (root/home) + loopback `ext4`/`btrfs` |
 | **Yetki düzeyi** | Standart kullanıcı (`uid=1000`, `CAP_SYS_ADMIN`/`CAP_BPF` yok) | VM içi `root` + dar capability (`systemd` unit) |
 | **BTF / Başlıklar** | `/sys/kernel/btf/vmlinux` mevcut (`7.03 MiB`), `linux/fanotify.h`, `linux/pidfd.h` mevcut | Aynı + `clang`, `bpftool`, `libbpf-devel`, `rustc`/`cargo` |
 | **SELinux / Lockdown / SB** | Sandbox içinde `Disabled` / dosya erişilemez | SELinux `Enforcing`, Secure Boot & kernel lockdown açıkken test |
@@ -45,7 +45,7 @@
   - **`pidfd_open` + `pidfd_send_signal` (`SIGSTOP`/`SIGCONT`):** `rc=0`, `/proc/<pid>/status` durumu `S -> T -> S` geçişi doğrulandı.
   - **PID reuse / çıkış yarışı:** Süreç sonlanıp `waitpid` ile toplandıktan sonra eski `pidfd` ile `pidfd_send_signal(sig=0)` **`errno=3 (ESRCH)`** döndürdü; aynı PID başka sürece atansa bile yanlış sürece sinyal gitmez.
   - **Stop-ownership ayrımı:**
-    - Dışarıdan durdurulmuş süreç (`State: T`, `TracerPid: 0`, KORU incident yok) → `REFUSE_NOT_KORU_OWNED`.
+    - Dışarıdan durdurulmuş süreç (`State: T`, `TracerPid: 0`, CyroWall incident yok) → `REFUSE_NOT_CYROWALL_OWNED`.
     - `ptrace` ile durdurulmuş süreç (`State: t`, `TracerPid: 54`) → `AMBIGUOUS_TRACER_PRESENT_REQUIRE_CONFIRM`.
   - **Aynı-UID saldırgan self-`SIGCONT` kanıtı (`T-07` / ADR-010):** Durdurma anında `14 bayt` yazan süreç, aynı-UID kardeş sürecin `kill(worker, SIGCONT)` çağrısından 60 ms sonra **`43 bayt`** yazmaya devam etti (`state_now=S`). **`SIGSTOP` tek başına aynı-UID saldırgan tarafından anında aşılabilir.**
   - **Çok süreçli fan-out (4 işçi, 1 durdurma):** Durdurulan `worker[0]` `5/40` dosyada kaldı; durdurulmayan `workers[1..3]` **`120/120`** dosyayı yazmaya devam etti. (MVP'de skorlama cgroup/oturum bazında toplulaştırılır, eylem sınırları ADR-010 ve `SR-RESP-05`'te belgelenir.)
@@ -68,9 +68,9 @@
   - `starttime` uyuşmazlığı (`PID reuse`) **`mismatch_detected=True -> REFUSE_SIGNAL`** ile reddedildi.
   - Unix domain socket `SO_PEERCRED` (`pid`, `uid`), 4096 B mesaj boyutu tavanı (`MSG_TOO_LARGE`), UID başına hız sınırı (`RATE_LIMITED`) ve redakte bildirim özeti (tam dosya yolu yok) doğrulandı.
 
-### 2.5 En Az Yetkili `systemd` Servis Taslağı (`korud.service.draft`)
-- **Komut:** `systemd-analyze security --offline=yes korud.service`
-- **Gözlemlenen sonuç:** **`Overall exposure level for korud.service: 2.1 OK :-)`** (`PrivateNetwork=yes`, `ProtectSystem=strict`, `NoNewPrivileges=yes`, `MemoryHigh=40M`, `MemoryMax=64M`, `CPUQuota=25%`, `WatchdogSec=30s`, `Restart=on-failure`, dar `CapabilityBoundingSet`).
+### 2.5 En Az Yetkili `systemd` Servis Taslağı (`cyrowalld.service.draft`)
+- **Komut:** `systemd-analyze security --offline=yes cyrowalld.service`
+- **Gözlemlenen sonuç:** **`Overall exposure level for cyrowalld.service: 2.1 OK :-)`** (`PrivateNetwork=yes`, `ProtectSystem=strict`, `NoNewPrivileges=yes`, `MemoryHigh=40M`, `MemoryMax=64M`, `CPUQuota=25%`, `WatchdogSec=30s`, `Restart=on-failure`, dar `CapabilityBoundingSet`).
 
 ---
 

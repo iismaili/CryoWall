@@ -205,6 +205,81 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
+name = "cyrowall-agent"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cyrowall-core",
+ "cyrowall-events",
+ "cyrowall-platform",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "cyrowall-core"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "cyrowall-events",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "cyrowall-events"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "cyrowall-platform"
+version = "0.1.0"
+dependencies = [
+ "cyrowall-core",
+ "cyrowall-events",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "cyrowallctl"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cyrowall-core",
+ "cyrowall-events",
+ "cyrowall-platform",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
+name = "cyrowalld"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cyrowall-core",
+ "cyrowall-events",
+ "cyrowall-platform",
+ "serde_json",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -313,76 +388,6 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
-
-[[package]]
-name = "koru-agent"
-version = "0.1.0"
-dependencies = [
- "clap",
- "koru-core",
- "koru-events",
- "tracing",
-]
-
-[[package]]
-name = "koru-core"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "koru-events",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "toml",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "koru-events"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "koru-platform"
-version = "0.1.0"
-dependencies = [
- "koru-core",
- "koru-events",
- "libc",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "koructl"
-version = "0.1.0"
-dependencies = [
- "clap",
- "koru-core",
- "koru-events",
- "koru-platform",
- "serde_json",
-]
-
-[[package]]
-name = "korud"
-version = "0.1.0"
-dependencies = [
- "clap",
- "koru-core",
- "koru-events",
- "koru-platform",
- "serde_json",
- "tracing",
-]
 
 [[package]]
 name = "lazy_static"

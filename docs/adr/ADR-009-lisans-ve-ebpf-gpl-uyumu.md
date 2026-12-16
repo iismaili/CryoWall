@@ -4,14 +4,14 @@
 - **İlgili fazlar:** Faz 00 (görev açılışı), Faz 02 (karar & onay), Faz 03 (`cargo-deny` politika uygulaması), Faz 08 (eBPF nesneleri), Faz 14 (lisans ve üçüncü taraf bildirimleri)
 
 ## Bağlam
-KORU iki ana kod türünden oluşacaktır:
-1. Kullanıcı alanında çalışan Rust daemon (`korud`), kullanıcı oturumu ajanı (`koru-agent`) ve `koructl` CLI.
+CyroWall iki ana kod türünden oluşacaktır:
+1. Kullanıcı alanında çalışan Rust daemon (`cyrowalld`), kullanıcı oturumu ajanı (`cyrowall-agent`) ve `cyrowallctl` CLI.
 2. Faz 08'de opsiyonel olarak eklenecek çekirdek telemetri eBPF programları (`libbpf CO-RE`, ADR-002).
 
 Linux çekirdeği eBPF doğrulayıcısı (verifier), `GPL`-uyumlu olmayan eBPF nesnelerinin GPL-only çekirdek yardımcı işlevlerini (`bpf_probe_read_*`, ringbuf/tracepoint yolları vb.) çağırmasını engeller. Ayrıca Rust ekosistemindeki bağımlılıkların büyük çoğunluğu `MIT OR Apache-2.0` lisanslıdır ve `GPL-2.0-only` ile `Apache-2.0` arasında lisans uyumsuzluğu vardır.
 
 ## Karar
-1. **Kullanıcı alanı (Rust daemon, `koru-agent`, `koructl`, paylaşılan kütüphaneler, betikler, belgeler):**
+1. **Kullanıcı alanı (Rust daemon, `cyrowall-agent`, `cyrowallctl`, paylaşılan kütüphaneler, betikler, belgeler):**
    - Lisans: **`MIT OR Apache-2.0`** (çift izin verici lisans — Rust ekosistemi standardı).
    - Repo kökünde `LICENSE-MIT` ve `LICENSE-APACHE` dosyaları yer alacak; `Cargo.toml` içinde `license = "MIT OR Apache-2.0"` tanımlanacaktır.
 2. **Çekirdek alanı eBPF programları (`*.bpf.c` ve türetilen eBPF ELF nesneleri, Faz 08):**

@@ -1,0 +1,18 @@
+[package]
+name = "cyrowall-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "CyroWall unprivileged user-session D-Bus notification and IPC relay agent (ADR-003)"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+cyrowall-core.workspace = true
+cyrowall-events.workspace = true
+cyrowall-platform.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

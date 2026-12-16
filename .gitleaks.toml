@@ -1,4 +1,4 @@
-title = "KORU Gitleaks Secret Scanning Config"
+title = "CyroWall Gitleaks Secret Scanning Config"
 
 [extend]
 useDefault = true
@@ -7,6 +7,6 @@ useDefault = true
 description = "Synthetic test fixtures with intentionally dummy redacted patterns"
 paths = [
     '''tests/fixtures/malicious_redaction_event\.json$''',
-    '''crates/koru-events/src/sanitize\.rs$''',
-    '''crates/koru-core/src/logging\.rs$''',
+    '''crates/cyrowall-events/src/sanitize\.rs$''',
+    '''crates/cyrowall-core/src/logging\.rs$''',
 ]

@@ -5,7 +5,7 @@
 - **İlgili gereksinimler:** `SR-ID-02`, `SR-RESP-01..05`, `SR-REC-01..03`, `T-07`, `T-08`, `T-10`
 
 ## Bağlam
-Varsayılan mod `ALERT_ONLY`'dir. Kullanıcı açıkça `SUSPEND` modunu etkinleştirdiğinde KORU şüpheli süreci geri alınabilir biçimde durdurmalıdır. Üç çekirdek mekanizması karşılaştırılmıştır:
+Varsayılan mod `ALERT_ONLY`'dir. Kullanıcı açıkça `SUSPEND` modunu etkinleştirdiğinde CyroWall şüpheli süreci geri alınabilir biçimde durdurmalıdır. Üç çekirdek mekanizması karşılaştırılmıştır:
 1. **`pidfd_send_signal(SIGSTOP)`**
 2. **`cgroup v2` `cgroup.freeze`**
 3. **`fanotify` `FAN_DENY`**
@@ -23,12 +23,12 @@ Varsayılan mod `ALERT_ONLY`'dir. Kullanıcı açıkça `SUSPEND` modunu etkinle
 | **Aynı-UID `SIGCONT` direnci (`T-07`)** | **Düşük** — aynı UID `SIGCONT` ile devam ettirebilir (izleme+alarm gerekir) | **Yüksek** — standart kullanıcı root-sahipli `cgroup.freeze`'i çözemez (`poc_cgroup_freeze.sh` VM doğrulaması) | **Yüksek** — `SIGCONT` ile aşılamaz |
 | **Çok süreçli fan-out (`T-08`)** | Yalnızca aktif yakalanan PID durdurulur | Aynı cgroup'taki tüm işçileri atomik dondurur (ancak MVP'de ağaç dondurma yasaktır) | Her işçi yeni `open()` yaptıkça engeller |
 | **Masaüstü G/Ç kilitlenme riski** | **Düşük** (asenkron notify hattı) | Orta (ortak cgroup donarsa masaüstü oturumu kilitlenebilir) | **Yüksek** (senkron `FAN_OPEN_PERM` gerektirir — ADR-008) |
-| **Geri alınabilirlik & kurtarma** | `pidfd_send_signal(SIGCONT)` + stop-ownership kontrolü (`ADR-007`) | `cgroup.freeze = 0` (yalnızca KORU sahipliğinde izole cgroup'ta güvenli) | Anlık `EPERM` hatası döner (uygulama çökebilir / veri yarım kalabilir) |
+| **Geri alınabilirlik & kurtarma** | `pidfd_send_signal(SIGCONT)` + stop-ownership kontrolü (`ADR-007`) | `cgroup.freeze = 0` (yalnızca CyroWall sahipliğinde izole cgroup'ta güvenli) | Anlık `EPERM` hatası döner (uygulama çökebilir / veri yarım kalabilir) |
 
 ## Karar
 1. **MVP opt-in `SUSPEND` varsayılan mekanizması = `pidfd_send_signal(SIGSTOP)` + zorunlu self-`SIGCONT` izleme ve yükseltme:**
    - Yalnızca kimliği doğrulanmış (`pidfd` + `starttime` + `exe` + korumalı liste/allowlist kontrolü geçmiş) tekil fail süreç durdurulur; üst/kardeş süreç ağacı MVP'de otomatik durdurulmaz (`README.md` §4, `SR-RESP-05`).
-   - **Zorunlu `T-07` azaltımı (`SR-RESP-04`):** KORU askıya aldığı her sürecin durumunu (`/proc/<pid>/status` `State`) aktif olarak izler. KORU onayı olmadan `T` → `R`/`S` geçişi tespit edildiğinde (aynı-UID self-`SIGCONT` saldırısı):
+   - **Zorunlu `T-07` azaltımı (`SR-RESP-04`):** CyroWall askıya aldığı her sürecin durumunu (`/proc/<pid>/status` `State`) aktif olarak izler. CyroWall onayı olmadan `T` → `R`/`S` geçişi tespit edildiğinde (aynı-UID self-`SIGCONT` saldırısı):
      - Anında yüksek öncelikli **`SELF_SIGCONT_EVASION`** güvenlik alarmı ve incident kaydı güncellenir (bildirim bastırmasından muaf, `SR-CAN-04`).
      - Politika izin veriyorsa sınırlı sayıda yeniden `SIGSTOP` denemesi + kullanıcıya açık acil müdahale uyarısı verilir; **asla `SIGKILL` gönderilmez**.
 2. **`cgroup.freeze` neden MVP varsayılanı olarak elendi (ve gelecek opt-in koşulu)?**

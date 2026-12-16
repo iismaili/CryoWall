@@ -1,11 +1,11 @@
-# KORU — Ürün Tanımı (Product Brief)
+# CyroWall — Ürün Tanımı (Product Brief)
 
 **Faz:** 00 — Ürün tanımı ve başarı ölçütleri  
 **Durum:** Onaylandı (Faz 00)  
 **İlgili belgeler:** [USER_FLOWS.md](./USER_FLOWS.md) · [SUCCESS_METRICS.md](./SUCCESS_METRICS.md) · [DECISION_LOG.md](./DECISION_LOG.md)
 
 ## 1. Tek cümlelik MVP tanımı
-KORU MVP, Fedora masaüstünde kullanıcının seçtiği dizinlerdeki şüpheli toplu dosya değişikliklerini canary ve çoklu davranış sinyalleriyle yerel olarak tespit eden, kanıta dayalı kaynak atfıyla kullanıcıyı uyaran ve yalnızca açık kullanıcı tercihiyle şüpheli süreci geri alınabilir biçimde askıya alabilen bir erken müdahale kalkanıdır.
+CyroWall MVP, Fedora masaüstünde kullanıcının seçtiği dizinlerdeki şüpheli toplu dosya değişikliklerini canary ve çoklu davranış sinyalleriyle yerel olarak tespit eden, kanıta dayalı kaynak atfıyla kullanıcıyı uyaran ve yalnızca açık kullanıcı tercihiyle şüpheli süreci geri alınabilir biçimde askıya alabilen bir erken müdahale kalkanıdır.
 
 ## 2. Hedef kullanıcı ve platform
 - **Hedef kullanıcı:** Kişisel belgelerini, proje dosyalarını ve medyasını yerel Linux masaüstünde tutan; bulut bağımlılığı ve ağır kurumsal ajanlar istemeyen Fedora masaüstü kullanıcısı.
@@ -13,7 +13,7 @@ KORU MVP, Fedora masaüstünde kullanıcının seçtiği dizinlerdeki şüpheli 
 - **Platform isimlendirme notu:** Fedora'da KDE Plasma ayrı bir sürüm/spin (`Fedora KDE Plasma Desktop`) olarak sunulur; `README.md` içindeki "Fedora Workstation (ilk hedef: KDE Plasma)" ifadesi masaüstü Fedora kurulumunu kapsar. Kesin Fedora/kernel sürüm aralığı Faz 02 araştırma göreviyle sabitlenir (§8).
 
 ## 3. Ana kullanım senaryoları
-1. **Kişisel belgeleri koruma:** Kullanıcı `~/Documents`, `~/Pictures` gibi seçili klasörleri koruma kapsamına alır; KORU düşük yükle yalnızca bu alanlardaki şüpheli değişimleri izler.
+1. **Kişisel belgeleri koruma:** Kullanıcı `~/Documents`, `~/Pictures` gibi seçili klasörleri koruma kapsamına alır; CyroWall düşük yükle yalnızca bu alanlardaki şüpheli değişimleri izler.
 2. **Şüpheli toplu yazma tespiti:** Kısa sürede çok sayıda dosyayı değiştiren, yeniden adlandıran, silen veya canary dosyasına dokunan bir süreç çoklu sinyalle skorlanır ve kullanıcıya yerel bildirim ile sunulur.
 3. **Opt-in süreç askıya alma ve açıklama:** Kullanıcı müdahale modunu (`SUSPEND`) açıkça etkinleştirdiyse yüksek güven eşiğinde süreç geri alınabilir biçimde durdurulur; kullanıcıya sürecin kimliği, kanıtlı kaynak atfı, güven düzeyi ve güvenli `Resume` / acil kurtarma seçenekleri gösterilir.
 
@@ -26,7 +26,7 @@ KORU MVP, Fedora masaüstünde kullanıcının seçtiği dizinlerdeki şüpheli 
 - **Açıklanabilir çoklu davranış skoru:** Pencereli dosya olayı metrikleri + sınırlı/bağlamsal entropi örneklemesi + canary sinyali (entropi tek başına karar ölçütü değildir).
 - **Kanıta dayalı kaynak atfı:** Alarm başına süreç kimliği, yürütülebilir dosya, üst zincir (bağlam), oturum/cgroup ve güven düzeyi; kanıt yetersizse `unknown` ([SUCCESS_METRICS.md](./SUCCESS_METRICS.md), §4).
 - **Güvenli opt-in suspend / resume ve acil kurtarma:** Süreç kimliği doğrulaması (`pidfd` / start-time + exe), kalıcı ve bütünlüğü korunan incident kaydı, kullanıcı onaylı `Resume`, daemon/UI arızasında çalışan `emergency-status` / `emergency-resume`.
-- **Ayrıcalık ayrımı ve yerel arayüz:** Ayrıcalıklı sistem daemon'ı + ayrıcalıksız kullanıcı oturumu ajanı (`systemd --user`), D-Bus masaüstü bildirimi, `koructl` CLI, yerel audit log.
+- **Ayrıcalık ayrımı ve yerel arayüz:** Ayrıcalıklı sistem daemon'ı + ayrıcalıksız kullanıcı oturumu ajanı (`systemd --user`), D-Bus masaüstü bildirimi, `cyrowallctl` CLI, yerel audit log.
 
 ### MVP dışında (ilk sürümde yapılmayacaklar)
 - Otomatik `SIGKILL`, dosya karantinası, toplu dosya silme veya otomatik dosya geri yazımı/restore.
@@ -48,14 +48,14 @@ KORU MVP, Fedora masaüstünde kullanıcının seçtiği dizinlerdeki şüpheli 
 | `SUSPEND` | Hayır (**açık opt-in**) | Yalnızca ADR-008/010 kapsamı onaylanırsa | Evet (yüksek güven + kimlik doğrulama + allowlist kontrolü sonrası) | D-Bus bildirimi + kalıcı incident kaydı + kurtarma rehberi | Müdahale aktif |
 
 Kurallar:
-- KORU hiçbir koşulda kendi modunu `SUSPEND` düzeyine yükseltmez veya izleme kapsamını genişletmez.
-- `OFF` moduna geçildiğinde aktif permission-gating derhal kaldırılır; KORU tarafından önceden askıya alınmış süreç varsa kurtarma akışı görünür kalır.
+- CyroWall hiçbir koşulda kendi modunu `SUSPEND` düzeyine yükseltmez veya izleme kapsamını genişletmez.
+- `OFF` moduna geçildiğinde aktif permission-gating derhal kaldırılır; CyroWall tarafından önceden askıya alınmış süreç varsa kurtarma akışı görünür kalır.
 - Aynı kullanıcı yetkisindeki bir saldırganın askıya alınmış sürece `SIGCONT` göndermesi veya kullanıcı oturumu ajanını sonlandırması olasılığına karşı koruma bileşenleri ayrıcalıklı sistem servisi olarak çalışır ve beklenmeyen devam girişimi görünür alarm üretir.
 
 ## 6. Kullanıcı kuralları, açık rıza ve KVKK/GDPR uyumu
-- **Kullanıcı politikasının önceliği:** Kapsam (korunan dizinler), çalışma modu ve allowlist kullanıcının açık yapılandırmasına bağlıdır. KORU varsayılan allowlist (PID 1, çekirdek iş parçacıkları, KORU bileşenleri, kritik systemd/masaüstü süreçleri) dışında kullanıcının belirlediği istisnalara uyar.
+- **Kullanıcı politikasının önceliği:** Kapsam (korunan dizinler), çalışma modu ve allowlist kullanıcının açık yapılandırmasına bağlıdır. CyroWall varsayılan allowlist (PID 1, çekirdek iş parçacıkları, CyroWall bileşenleri, kritik systemd/masaüstü süreçleri) dışında kullanıcının belirlediği istisnalara uyar.
 - **Açık rıza noktaları:** Koruma klasör seçimi, `SUSPEND` modunun açılması, süreç `Resume` onayı, isteğe bağlı yerel LLM/snapshot özelliklerinin etkinleştirilmesi ve kaldırma sırasında log/veri silme işlemleri açık kullanıcı onayına bağlıdır (ayrıntılı akış: [USER_FLOWS.md](./USER_FLOWS.md), §3).
-- **Çok kullanıcılı sistem kapsamı:** KORU yalnızca onay vermiş kullanıcının seçtiği yolları izler. Başka bir yerel kullanıcının ev dizini veya dosyaları o kullanıcının ya da sistem yöneticisinin açık rızası olmadan kapsama alınmaz.
+- **Çok kullanıcılı sistem kapsamı:** CyroWall yalnızca onay vermiş kullanıcının seçtiği yolları izler. Başka bir yerel kullanıcının ev dizini veya dosyaları o kullanıcının ya da sistem yöneticisinin açık rızası olmadan kapsama alınmaz.
 - **KVKK ve GDPR ilkelerinin gereksinimlere etkisi:**
   - *Veri minimizasyonu:* Yalnızca olay metaverisi saklanır; dosya içeriği asla toplanmaz, okunup kaydedilmez veya dışarı aktarılmaz.
   - *Erişim ve redaksiyon sınırı:* Tam dosya yolları ve komut satırı parçaları yalnızca root erişimli incident kayıtlarında tutulur; kullanıcı bildirimi ve genel loglarda redakte edilir.
@@ -66,7 +66,7 @@ Kurallar:
 
 ## 7. Proje sitesi ve dağıtım kanalı kapsamı
 - **Kapsam:** Proje web sitesi yalnızca **statik tanıtım** ve **imzalı paket/checksum indirme** amaçlıdır. Kullanıcı hesabı, bulut telemetri alıcısı, uzak yönetim veya web kontrol paneli bulunmaz.
-- **Dağıtım güvenliği:** Paketler yalnızca HTTPS ve imzalı depo/artifact üzerinden dağıtılır; imza doğrulama talimatı site ve `README.md` içinde yer alır. KORU içinde self-updater bulunmaz; güncellemeler dağıtımın paket yöneticisiyle yapılır.
+- **Dağıtım güvenliği:** Paketler yalnızca HTTPS ve imzalı depo/artifact üzerinden dağıtılır; imza doğrulama talimatı site ve `README.md` içinde yer alır. CyroWall içinde self-updater bulunmaz; güncellemeler dağıtımın paket yöneticisiyle yapılır.
 - **Faz 14 güvenlik bağlantısı:** Statik site için yalnızca HTTPS (HSTS), sıkı CSP, sıfır üçüncü taraf betik/font/analitik, sıfır çerez, `X-Content-Type-Options` / `Referrer-Policy` / `Permissions-Policy` başlıkları, `security.txt`, `SECURITY.md`, barındırma/alan adı hesaplarında 2FA ve CAA/DNSSEC değerlendirmesi Faz 14 çıkış kapısına bağlanmıştır (`14-YAYIN/TODO.md`).
 
 ## 8. Açık araştırma görevleri, varsayımlar ve karar bekleyen konular
@@ -81,7 +81,7 @@ Kurallar:
 
 ### Açık varsayımlar
 - Kullanıcının hedef Fedora sisteminde varsayılan Btrfs dosya sistemi bulunabilir ancak ext4/XFS gibi snapshot desteklemeyen dosya sistemlerinde de temel koruma (snapshot olmadan) çalışmalıdır.
-- Kullanıcı oturumu bildirimleri için D-Bus (`org.freedesktop.Notifications`) kullanılabilir kabul edilir; headless veya D-Bus'sız ortamda `koructl` ve audit log üzerinden görünürlük sürdürülür.
+- Kullanıcı oturumu bildirimleri için D-Bus (`org.freedesktop.Notifications`) kullanılabilir kabul edilir; headless veya D-Bus'sız ortamda `cyrowallctl` ve audit log üzerinden görünürlük sürdürülür.
 - Performans ve token bütçeleri Faz 00'da yalnızca hipotezdir; Faz 02 referans VM ölçümü yapılmadan kesin performans iddiası kurulmaz.
 
 ### Faz 00'da kesinleştirilmeyen teknik kararlar

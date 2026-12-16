@@ -1,8 +1,8 @@
-# KORU — Davranış Analizi ve Açıklanabilir Risk Motoru (`DETECTION_MODEL`)
+# CyroWall — Davranış Analizi ve Açıklanabilir Risk Motoru (`DETECTION_MODEL`)
 
 **Faz:** 06 — Davranış analizi ve risk motoru  
 **Durum:** Uygulandı ve sentetik replay + soak + benchmark testleriyle doğrulandı (Faz 07 geçişi için kullanıcı onayı bekliyor)  
-**İlgili kod:** `crates/koru-core/src/detection/` · `tests/fixtures/detection/` · `crates/koru-core/tests/detection_replay_tests.rs`  
+**İlgili kod:** `crates/cyrowall-core/src/detection/` · `tests/fixtures/detection/` · `crates/cyrowall-core/tests/detection_replay_tests.rs`  
 **İlgili gereksinimler:** `SR-RESP-01..05`, `SR-ATTR-01..04`, `SR-CAN-02`, `SR-DOS-01..02`, `SR-FAIL-02`, `DH-01`
 
 ---
@@ -23,7 +23,7 @@ Risk motoru (`DetectionEngine`) yalnızca **açıklanabilir puanlama ve kanıt �
 
 ## 2. Sinyaller, Ağırlıklar ve Tek Sinyal Koruması
 
-Tüm ağırlıklar `KoruConfig::detection` altında yapılandırılabilir; eşikler `0 < medium < high < critical` sırasını zorlar.
+Tüm ağırlıklar `CyroWallConfig::detection` altında yapılandırılabilir; eşikler `0 < medium < high < critical` sırasını zorlar.
 
 | Sinyal (`SignalId`) | Varsayılan Tavan | Açıklama ve Güvenlik Sınırı |
 |---|---:|---|
@@ -56,7 +56,7 @@ Tüm ağırlıklar `KoruConfig::detection` altında yapılandırılabilir; eşik
 
 ## 4. Kalibre Edilmiş Risk Eşikleri ve Sentetik Replay Doğrulaması
 
-Eşikler `tests/fixtures/detection/` altındaki 14 deterministik sentetik senaryo üzerinden türetilmiş ve doğrulanmıştır (`crates/koru-core/tests/detection_replay_tests.rs`):
+Eşikler `tests/fixtures/detection/` altındaki 14 deterministik sentetik senaryo üzerinden türetilmiş ve doğrulanmıştır (`crates/cyrowall-core/tests/detection_replay_tests.rs`):
 
 - **`LOW` (`0..=29`):** Normal masaüstü etkinliği, arşiv/medya/meşru şifreleme/yedekleme okumaları.
 - **`MEDIUM` (`30..=59`):** Yoğun ancak meşru toplu yazmalar (ör. `git checkout` / IDE) veya izole tekil sinyaller.

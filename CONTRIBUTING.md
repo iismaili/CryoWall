@@ -1,6 +1,6 @@
-# KORU Katkı Rehberi (`CONTRIBUTING.md`)
+# CyroWall Katkı Rehberi (`CONTRIBUTING.md`)
 
-KORU, Linux masaüstü (Fedora Workstation) için yerel, denetlenebilir ve en az ayrıcalıklı erken müdahale kalkanıdır.
+CyroWall, Linux masaüstü (Fedora Workstation) için yerel, denetlenebilir ve en az ayrıcalıklı erken müdahale kalkanıdır.
 
 ## Lisans (ADR-009)
 - Kullanıcı alanı Rust kodu, betikler ve belgeler **`MIT OR Apache-2.0`** çift lisansıyla sunulur (`LICENSE-MIT`, `LICENSE-APACHE`).
@@ -8,7 +8,7 @@ KORU, Linux masaüstü (Fedora Workstation) için yerel, denetlenebilir ve en az
 - Katkı göndererek kodunuzun bu lisans koşulları altında dağıtılmasını kabul etmiş olursunuz.
 
 ## Sürümleme Yaklaşımı
-- KORU **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`) kullanır.
+- CyroWall **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`) kullanır.
 - MVP öncesi sürümler `0.MINOR.PATCH` olarak ilerler; yapılandırma (`config.schema_version`), olay (`event.schema_version`) ve IPC (`ipc.schema_version`) şemaları ayrıca açık tamsayı sürüm taşır ve geriye dönük migration test edilir.
 
 ## Branch Koruması ve İmzalı Commit Politikası

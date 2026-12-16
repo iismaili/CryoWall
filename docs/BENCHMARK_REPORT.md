@@ -1,12 +1,62 @@
-# KORU — Benchmark Raporu (Faz 02, Faz 04, Faz 05 & Faz 06)
+# CyroWall — Benchmark Raporu (Faz 02, Faz 04, Faz 05, Faz 06, Faz 07, Faz 08 & Faz 09)
 
-**Son güncelleme:** 2026-12-15  
-**Hedef ortam (Ölçülen):** Fedora Linux 45 KDE Plasma sandbox, çekirdek `7.3.8-300.fc45.x86_64`, `tmpfs` (`/tmp/*`), `uid=1000` (ayrıcalıksız), eBPF **kapalı**, mod **`OBSERVE` / `ALERT_ONLY`** (salt notify, `FAN_OPEN_PERM` kapalı).  
-**Referans VM durumu:** Ayrıcalıklı Fedora VM benchmark koşusu henüz yapılmadı (`02-TEKNIK-FIZIBILITE/poc/vm/run_vm_pocs.sh`).
+**Son güncelleme:** 2026-12-16  
+**Hedef ortam (Ölçülen):** Fedora Linux 45 KDE Plasma sandbox, çekirdek `7.3.8-300.fc45.x86_64`, `tmpfs` (`/tmp/*`), `uid=1000` (ayrıcalıksız), mod **`OBSERVE` / `ALERT_ONLY`** (Faz 07 opt-in sandbox `SUSPEND`; Faz 08 eBPF kapalı vs açık; Faz 09 asenkron Btrfs snapshot kritik yol bloklamama & masaüstü G/Ç gecikme etkisi).  
+**Referans VM durumu:** Ayrıcalıklı Fedora VM benchmark, canlı BPF verifier ve loopback Btrfs disk koşusu henüz yapılmadı (`02-TEKNIK-FIZIBILITE/poc/vm/run_vm_pocs.sh`, `scripts/run_vm_ebpf_matrix.sh`, `scripts/run_vm_btrfs_tests.sh`).
 
 ---
 
-## 0. Faz 06 — Risk Motoru Sıcak Yol, Bellek Tavanı, Entropi ve Sentetik FP/FN Ölçümleri (1 warmup + 5 koşu)
+## 0B. Faz 09 — Snapshot Kritik Yol Bloklamama ve Masaüstü G/Ç Gecikme Etkisi (1 warmup + 5 koşu)
+
+> **Komut:** `cargo run --release -p cyrowall-platform --features btrfs --example snapshot_bench`  
+> **Ölçüm kapsamı:** (1) `DetectionEngine` + `ResponseController` kritik yol gecikmesi (`2.000` olay/koşu × `5`) arka planda `AsyncSnapshotWorker` kapalıyken vs `50 ms` yapay gecikmeli `SimulatedBtrfsBackend` işleri + sabit kuyruk (`queue_capacity = 4`) çalışırken; (2) İzole `SandboxRoot` içinde etkileşimli masaüstü ön plan G/Ç (`128` adet `4 KiB` yazma + `sync_data` + okuma/koşu × `5`) taban, normal öncelikli arka plan `dd` (`4 MiB` + `fdatasync`) ve düşük öncelikli `ionice -c 3` (Idle) arka plan `dd` altında.  
+> **Sınırlılık notu:** Sandbox `/tmp` RAM tabanlı `tmpfs` olduğundan `ionice -c 3` / cgroup `IOWeight=10` blok katmanı önceliklendirmesinin gerçek NVMe/SSD Btrfs disk çekişmesindeki etkisi tek kullanımlık Fedora VM'de `scripts/run_vm_btrfs_tests.sh` ile doğrulanacaktır (`VM-Pending`).
+
+| Senaryo | Girdi / Akış | Gecikme (`p50 / p95 / p99`) | Enqueue / CPU / `VmHWM` | FD / Kayıp | Bütçe Durumu (`SUCCESS_METRICS.md`) |
+|---|---|---|---|---|---|
+| **Kritik yol — Snapshot KAPALI** | `2.000` olay/koşu × `5` | `60.59–65.94 µs` / `79.78–100.67 µs` / `136.15–170.31 µs` | `enqueue = 0 µs`, `cpu_ticks = 6–9`, `VmHWM = 3.32–3.33 MiB` | `FD = 6->6`, `q_drops = 0` | **Karşılandı (sandbox baz)** |
+| **Kritik yol — Snapshot AÇIK (asenkron `50 ms` işler)** | `2.000` olay + eşzamanlı `50 ms` snapshot işleri × `5` | `52.65–64.78 µs` / `84.24–106.99 µs` / `121.81–177.00 µs` | **`max_enqueue = 4.76–7.59 µs`** (`< 0.008 ms`), `cpu_ticks = 6–8`, `VmHWM = 3.53–3.54 MiB` (`+0.21 MiB`) | `FD = 6->6`, `q_drops = 1` *(görünür, 0 bloklama)* | **Karşılandı (`p95 ≤ 1 ms`, `p99 ≤ 5 ms`, `RSS ≤ 40 MiB`)** |
+| **Masaüstü ön plan G/Ç — Taban (boş arka plan)** | `128 × 4 KiB` write+sync+read × `5` (`tmpfs`) | `48.92–52.05 µs` / `56.48–68.20 µs` / `60.94–108.81 µs` | `VmHWM = 3.54 MiB` | — | **Ölçüldü (sandbox baz)** |
+| **Masaüstü ön plan G/Ç — Normal öncelikli arka plan G/Ç** | Aynı ön plan + normal `dd` (`4 MiB` `fdatasync`) × `5` | `51.15–66.95 µs` / `76.64–125.45 µs` / `104.97–249.26 µs` | `VmHWM = 3.60 MiB` | — | **Ölçüldü (`tmpfs` referans)** |
+| **Masaüstü ön plan G/Ç — `ionice -c 3` (Idle) arka plan G/Ç** | Aynı ön plan + `ionice -c 3 dd` × `5` (`tmpfs`) | `53.36–67.11 µs` / `86.38–124.13 µs` / `124.52–229.09 µs` | `VmHWM = 3.60 MiB` | — | **Ölçüldü (`tmpfs < 0.25 ms`; fiziksel Btrfs/NVMe `VM-Pending`)** |
+
+---
+
+## 0A. Faz 08 — eBPF Kapalı/Açık Karşılaştırması ve Ring Buffer Kapasite Ölçümü (1 warmup + 5 koşu)
+
+> **Ölçüm kapsamı:** İzole `SandboxRoot` içinde 1.000 sentetik dosya oluşturma + yeniden adlandırma/koşu × `5` koşu (`fanotify` canlı `LinuxFanotifyObserver` + `DetectionEngine` kapalı/açık karşılaştırması; eBPF açık modda `EbpfCollector<SimulatedEbpfBackend>` + `EventDeduplicator` + `EbpfProcessContext` grup zenginleştirmesi), ayrıca 10.000 kayıtlık boşaltılmamış patlama altında `256 KiB..2 MiB` ring buffer boyutlandırması ve 50.000 kayıtlık ABI/ELF ayrıştırıcı ölçümü.  
+> **Sınırlılık notu:** Sandbox `uid=1000` (`CAP_BPF` yok) olduğu için çekirdek tracepoint tetikleme ek yükü yerine kullanıcı alanı ringbuf tüketim, 96-bayt ABI ayrıştırma, çift-olay tekilleştirme ve süreç bağlam önbelleği maliyeti ölçülmüştür; canlı çekirdek tracepoint CPU maliyeti Fedora VM'de `scripts/run_vm_ebpf_matrix.sh` ile doğrulanacaktır.
+
+| Senaryo | Girdi / Akış | Hız (`events/s`) | Olay Başına Gecikme (`p50 / p95 / p99`) | CPU Ticks (`/koşu`) | `VmHWM` (RSS Tepe) | Kayıp / Tekilleştirme / FD | Bütçe Durumu (`SUCCESS_METRICS.md`) |
+|---|---|---|---|---|---|---|---|
+| **eBPF KAPALI (`fanotify`-only + detection)** | 1.000 dosya (`5.000` olay/koşu × `5`) | `64.017–79.991 olay/s` | `0.56–0.64 µs` / `0.67–0.84 µs` / `0.84–1.33 µs` | `3–5` (`30–50 ms`) | `4.048–4.088 KiB` (`3.95–3.99 MiB`) | `fan_drops=0`, `ebpf_drops=0`, `dedup=0`, `FD=7->6` | **Karşılandı (sandbox baz)** |
+| **eBPF AÇIK (`fanotify` + eBPF + dedup + detection)** | 1.000 dosya (`5.050` benzersiz + `1.000` örtüşen rename/koşu × `5`) | `39.446–61.503 olay/s` | `1.21–1.43 µs` / `1.62–3.16 µs` / `4.39–6.79 µs` | `4–7` (`40–70 ms`) | `4.944–4.960 KiB` (`4.83–4.84 MiB`, `+0.86 MiB`) | `fan_drops=0`, `ebpf_drops=0`, **`dedup=1.000/1.000`**, `FD=7->6` | **Karşılandı (sandbox; p95 `≤ 1 ms`, RSS `≤ 40 MiB`, `≥ 2k eps`)** |
+| **96-bayt ABI Ayrıştırıcı + ADR-009 ELF Doğrulayıcı** | `50.000` kayıt/koşu × `5` (+ `1.000` ELF kontrolü) | `2.007.021–4.303.293 kayıt/s` | `0.20–0.39 µs` / `0.20–0.62 µs` / `0.25–0.67 µs` *(ELF: `0.53–1.09 µs`/ort.)* | — | `7.172 KiB` (`7.00 MiB`) | `0` hata | **Karşılandı (sandbox)** |
+
+**Ring Buffer Kapasite Ölçümü (10.000 kayıtlık boşaltılmamış patlama, `96 B + 8 B = 104 B/slot`):**
+
+| Ring Buffer Boyutu | Kabul Edilen | Çekirdek Kaybı (`kernel_drops`) | Boşaltılan (dedup sonrası) | Süre | `VmHWM` | Karar |
+|---|---|---|---|---|---|---|
+| `256 KiB` | `2.520 / 10.000` | `7.480` (`%74,8` kayıp) | `2.521` *(+overflow işaretçisi)* | `5.56 ms` | `4.980 KiB` | Yetersiz (yüksek patlama kaybı) |
+| `512 KiB` | `5.041 / 10.000` | `4.959` (`%49,6` kayıp) | `4.097` | `7.38 ms` | `6.032 KiB` | Yetersiz |
+| **`1.024 KiB` (`1 MiB`, varsayılan)** | **`10.000 / 10.000`** | **`0`** | **`4.096`** *(5.904 yineleme tekilleştirildi)* | `12.50 ms` | **`7.172 KiB` (`7.00 MiB`)** | **Seçilen varsayılan (0 kayıp, düşük RSS)** |
+| `2.048 KiB` (`2 MiB`) | `10.000 / 10.000` | `0` | `4.096` | `11.41 ms` | `7.172 KiB` | 10k patlamada ek fayda yok; yüksek yükte yapılandırılabilir |
+
+---
+
+## 0. Faz 07 — Müdahale Gecikmesi ve `files-lost-before-stop` Ölçümleri (1 warmup + 5 koşu)
+
+> **Ölçüm kapsamı:** İzole `SandboxRoot` içinde 120 sentetik `.pdf` belgesi (`4 KiB`, `~500 dosya/s` sentetik yazıcı çocuk süreç), canlı `LinuxFanotifyObserver` + `CanaryManager` + `EntropySampler` + `DetectionEngine` + `ResponseController` (SHA-256 hash zincirli WAL `fsync` + gerçek `pidfd_open(2)`/`pidfd_send_signal(SIGSTOP|SIGCONT)`).  
+> **Sandbox notu:** Ayrıcalıksız `fanotify` (`uid=1000`, `CAP_SYS_ADMIN` yok) çekirdek kuralı gereği diğer süreçler için `meta.pid = 0` döndürdüğünden ve `seccomp` `name_to_handle_at(2)`'yi kapattığından, benchmark koşum takımı sentetik işçinin doğrulanmış kimliğini ve `canary_avoiding` senaryosundaki 4 alt dizin yansımasını bağlar; ayrıcalıklı `cyrowalld` bu veriyi doğrudan çekirdekten (`FAN_REPORT_PIDFD` + `FAN_MARK_FILESYSTEM`) alır.
+
+| Senaryo | Girdi / Akış | İlk Olay → Durdurma (`min / p50 / max`) | WAL `fsync` + `pidfd SIGSTOP` (`min / p50 / max`) | Doğrulanmış `SIGCONT` (`min / p50 / max`) | `files-lost-before-stop` (`min / p50 / max`) | `VmHWM` / FD / Kayıp | Bütçe Durumu (`SUCCESS_METRICS.md`) |
+|---|---|---|---|---|---|---|---|
+| **Canary tetiklemeli patlama (`canary_triggered_burst`)** | 120 `.pdf` + 2 canary, `~500 dosya/s`, varsayılan eşik (`CRITICAL >= 80`) | `5.05 / 5.30 / 5.52 ms` | `0.56 / 0.63 / 0.83 ms` | `0.47 / 0.53 / 0.63 ms` | **`3 / 3 / 3`** *(bütçe: `≤ 5`)* | `4.248 KiB` (`4.15 MiB`), `FD = 6`, `drops = 0` | **Karşılandı (sandbox)** |
+| **Canary'den kaçınan patlama (`canary_avoiding_burst`)** | 120 `.pdf` (canary atlanır), 4 alt dizin yayılımı, `~500 dosya/s`, varsayılan eşik | `30.86 / 38.81 / 43.57 ms` | `1.07 / 1.30 / 1.49 ms` | `0.82 / 1.02 / 1.58 ms` | **`14 / 16 / 20`** *(bütçe: `≤ 25`)* | `4.248 KiB` (`4.15 MiB`), `FD = 6`, `drops = 0` | **Karşılandı (sandbox)** |
+
+---
+
+## 1. Faz 06 — Risk Motoru Sıcak Yol, Bellek Tavanı, Entropi ve Sentetik FP/FN Ölçümleri (1 warmup + 5 koşu)
 
 | Senaryo | Kapsam / Girdi | Hız (`events/s`) | Gecikme (`p50 / p95 / p99`) | `VmHWM` (RSS Tepe) | CPU / Tahliye / FD / FP-FN | Bütçe Durumu (`SUCCESS_METRICS.md`) |
 |---|---|---|---|---|---|---|
@@ -38,7 +88,7 @@
 | `32.768 B` (`32 KiB`) | `32.869–62.064 olay/s` | `420.785–875.885 olay/s` | `1.03–1.89 µs` / `1.46–3.71 µs` / `1.69–4.50 µs` | `8.596 KiB` (`8.39 MiB`) | `11.999 / 1` (`99.99%`) | `0` | `0` (`6 -> 6`) | **Karşılandı (sandbox; daha yüksek RSS)** |
 
 - **Tampon/batch seçimi:** `16 KiB` (`DEFAULT_READ_BUFFER_BYTES = 16384`) ve `DEFAULT_MAX_BATCH_EVENTS = 256`, `4 KiB` ile neredeyse aynı RSS'te (`5.50 MiB`) 4× daha geniş patlama emilimi ve kararlı `p95 <= 2.02 µs` (bütçe: `<= 1.000 µs`) sağladığı için varsayılan seçildi.
-- **Sentetik çekirdek hattı (`koru-core/examples/bench_harness`, 50.000 olay):** `480.673 olay/s`, `p50 = 1.85 µs`, `p95 = 2.48 µs`, `p99 = 2.77 µs`, `dropped = 0`, `RSS = 3.832 KiB`, `FD = 6 -> 6`, `cpu_ticks_delta = 10` (`~100 ms` toplam CPU / `50.000` olay ≈ `2 µs`/olay).
+- **Sentetik çekirdek hattı (`cyrowall-core/examples/bench_harness`, 50.000 olay):** `480.673 olay/s`, `p50 = 1.85 µs`, `p95 = 2.48 µs`, `p99 = 2.77 µs`, `dropped = 0`, `RSS = 3.832 KiB`, `FD = 6 -> 6`, `cpu_ticks_delta = 10` (`~100 ms` toplam CPU / `50.000` olay ≈ `2 µs`/olay).
 - **Faz 04 CPU notu:** `fanotify_bench` içindeki `cpu_ticks = 5–6` (`50–60 ms` / `8.000` olay) değeri aynı süreçte hem dosya üreten yazıcıyı hem `LinuxFanotifyObserver` okuyucusunu birlikte içerir; tek başına daemon CPU ve boşta CPU ölçümü ayrıcalıklı VM koşusunda ayrıştırılacaktır.
 
 ---
@@ -55,22 +105,32 @@
 | **Ağır atıf (`exe` SHA-256, 20 MiB ikili)** | Sıcak yol **dışında** zorunlu | p50 `37.70 ms`, max `37.80 ms` *(sıcak yolda 37× bütçe aşımı)* | **Sıcak yol dışı zorunluluğu kanıtlandı** |
 | **Boşta CPU (daemon + ajan)** | `< %0,5` | — *(uzun süreli servis koşusu VM'de ölçülecek)* | **Ölçülmedi (VM-Pending)** |
 | **`FAN_OPEN_PERM` p95 / stall gecikmesi** | ADR-008 ile sınırlı | — *(`CAP_SYS_ADMIN` gerekir)* | **Ölçülmedi (VM-Pending)** |
-| **Saldırı başına kaybedilen dosya (`files-lost-before-stop`)** | Canary `≤ 5`, canary'siz `≤ 25` *(hipotez)* | — *(tam detector + response VM koşusu gerekir)* | **Ölçülmedi (VM-Pending)** |
+| **Saldırı başına kaybedilen dosya (`files-lost-before-stop`)** | Canary `≤ 5`, canary'siz `≤ 25` *(hipotez)* | Faz 07 sandbox (`~500 dosya/s` sentetik yazıcı, 5 koşu): **Canary `3/3/3`**, **Canary'siz `14/16/20`** (`detect->stop`: `5.30 ms` / `38.81 ms`, `drops=0`) | **Karşılandı (sandbox; VM doğrulaması Faz 12'de)** |
+| **Faz 10 yerel IPC (`SO_PEERCRED` + JSON v1 gidiş-dönüş)** | Etkileşimli CLI/ajan `≤ 5 ms` | `ipc_ux_bench` (500 yineleme, release): p50 **`373.42 µs`**, p95 **`533.25 µs`**, p99 **`622.48 µs`**, max `1.72 ms`; bildirim biçimlendirme (5.000 yineleme): p50 **`1.65 µs`**, p95 **`2.04 µs`**, p99 **`2.28 µs`**. Sıcak yol (`fanotify` → risk skoru) etkilenmedi (IPC ayrı döngü/bağlantıdadır). | **Karşılandı (sandbox; canlı D-Bus/polkit oturumu `VM-Pending`)** |
 | **Yanlış pozitif / negatif (FP/FN)** | 0 otomatik `SUSPEND` FP | Faz 06 sentetik paket: `0/7` FP (`CRITICAL`/`action_eligible`), `5/5` saldırı tespiti, `2/2` güvenlik kapısı *(canlı iş yükü paketi Faz 12'de)* | **Sentetik paket doğrulandı (Faz 12 canlı VM devam)** |
 
 ## 4. Çalıştırılan Komutlar
 ```bash
+# Faz 10 Yerel Unix socket IPC ve bildirim biçimlendirme benchmark'ı
+cargo run --release --offline -p cyrowall-platform --example ipc_ux_bench
+
+# Faz 08 eBPF kapalı/açık, ringbuf boyutlandırma ve ABI/ELF benchmark'ı (1 warmup + 5 koşu)
+cargo run --release --offline -p cyrowall-platform --features fanotify,ebpf --example ebpf_bench
+
+# Faz 07 Müdahale gecikmesi ve files-lost-before-stop benchmark'ı (1 warmup + 5 koşu)
+cargo run --release --offline -p cyrowall-platform --features fanotify --example response_bench
+
 # Faz 06 Risk motoru, PID seli, entropi ve sentetik FP/FN benchmark'ı (1 warmup + 5 koşu)
-cargo run --release --offline -p koru-core --example detection_bench
+cargo run --release --offline -p cyrowall-core --example detection_bench
 
 # Faz 05 Canary maliyet ve sıcak yol benchmark'ı (1 warmup + 5 koşu)
-cargo run --release --offline -p koru-platform --features fanotify --example canary_bench
+cargo run --release --offline -p cyrowall-platform --features fanotify --example canary_bench
 
 # Faz 04 Rust fanotify adaptörü (4/16/32 KiB, 1 warmup + 5 koşu)
-cargo run --release --offline -p koru-platform --features fanotify --example fanotify_bench
+cargo run --release --offline -p cyrowall-platform --features fanotify --example fanotify_bench
 
 # Faz 03/04 çekirdek hat smoke benchmark'ı
-cargo run --release --offline -p koru-core --example bench_harness -- \
+cargo run --release --offline -p cyrowall-core --example bench_harness -- \
   --events 50000 --max-p95-us 500 --min-eps 5000
 
 # Faz 02 C/Python PoC komutları

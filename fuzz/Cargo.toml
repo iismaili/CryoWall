@@ -1,5 +1,5 @@
 [package]
-name = "koru-fuzz"
+name = "cyrowall-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2024"
@@ -9,9 +9,9 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-koru-events = { path = "../crates/koru-events" }
-koru-core = { path = "../crates/koru-core" }
-koru-platform = { path = "../crates/koru-platform" }
+cyrowall-events = { path = "../crates/cyrowall-events" }
+cyrowall-core = { path = "../crates/cyrowall-core" }
+cyrowall-platform = { path = "../crates/cyrowall-platform" }
 
 [[bin]]
 name = "parse_event"
@@ -58,6 +58,27 @@ bench = false
 [[bin]]
 name = "parse_proc_attribution"
 path = "fuzz_targets/parse_proc_attribution.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_incident_journal"
+path = "fuzz_targets/parse_incident_journal.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_ebpf_record"
+path = "fuzz_targets/parse_ebpf_record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_snapshot_catalog"
+path = "fuzz_targets/parse_snapshot_catalog.rs"
 test = false
 doc = false
 bench = false

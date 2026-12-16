@@ -4,7 +4,7 @@ log_format = "json"
 
 [[protected_roots]]
 label = "SyntheticDocs"
-path = "/tmp/koru-synthetic-fixture/Documents"
+path = "/tmp/cyrowall-synthetic-fixture/Documents"
 owner_uid = 1000
 
 [queues]

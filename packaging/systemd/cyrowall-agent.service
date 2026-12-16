@@ -1,0 +1,48 @@
+[Unit]
+Description=CyroWall Unprivileged User-Session Notification Agent (ADR-003)
+Documentation=man:cyrowall-agent(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/cyrowall-agent --socket /run/cyrowall/cyrowalld.sock
+Restart=always
+RestartSec=3s
+StartLimitBurst=10
+StartLimitIntervalSec=60s
+
+# Least privilege & resource bounds (`ADR-003`, `ADR-013`):
+# Agent holds zero capabilities, zero network sockets (AF_UNIX only for cyrowalld & session D-Bus),
+# and receives ONLY redacted notification summaries over the local Unix socket.
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @reboot @swap @module @raw-io @obsolete
+UMask=0077
+MemoryHigh=16M
+MemoryMax=24M
+CPUQuota=10%
+
+[Install]
+WantedBy=graphical-session.target

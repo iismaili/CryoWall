@@ -1,6 +1,6 @@
 #![no_main]
 
-use koru_platform::attribution::{
+use cyrowall_platform::attribution::{
     detect_ld_preload_in_environ, parse_proc_cmdline, parse_proc_sessionid, parse_proc_stat_full,
 };
 use libfuzzer_sys::fuzz_target;

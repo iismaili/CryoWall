@@ -1,0 +1,45 @@
+[package]
+name = "cyrowall-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Platform-gated Linux adapters (fanotify, optional eBPF telemetry, optional Btrfs snapshots) for CyroWall"
+
+# Keep strict workspace safety lints while permitting audited Linux syscall shims
+# (`src/fanotify/sys.rs`, `src/response.rs`) under `#[allow(unsafe_code)]`;
+# all other modules deny `unsafe_code`.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[features]
+# Core workspace builds cleanly with no privileged or kernel-specific features required.
+default = []
+# Enables Linux fanotify observer adapter bindings (Faz 04, ADR-001/004/008).
+fanotify = []
+# Enables optional libbpf CO-RE eBPF telemetry adapter (implementation completed in Faz 08, ADR-002).
+ebpf = []
+# Enables optional Btrfs read-only snapshot adapter (implementation completed in Faz 09, ADR-006).
+btrfs = []
+
+[dependencies]
+cyrowall-core.workspace = true
+cyrowall-events.workspace = true
+serde.workspace = true
+tracing.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true

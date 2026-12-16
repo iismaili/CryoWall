@@ -1,0 +1,27 @@
+[package]
+name = "cyrowallctl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "CyroWall local administration and emergency inspection CLI skeleton"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+fanotify = ["cyrowall-platform/fanotify"]
+ebpf = ["cyrowall-platform/ebpf"]
+btrfs = ["cyrowall-platform/btrfs"]
+
+[dependencies]
+clap.workspace = true
+cyrowall-core.workspace = true
+cyrowall-events.workspace = true
+cyrowall-platform.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

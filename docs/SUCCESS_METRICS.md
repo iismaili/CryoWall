@@ -1,4 +1,4 @@
-# KORU — Başarı Ölçütleri, Bütçe Hipotezleri ve Kaynak Atfı Gereksinimi
+# CyroWall — Başarı Ölçütleri, Bütçe Hipotezleri ve Kaynak Atfı Gereksinimi
 
 **Faz:** 00 — Ürün tanımı ve başarı ölçütleri  
 **Durum:** Kısmi ölçüldü — Sandbox PoC ölçümleri [BENCHMARK_REPORT.md](./BENCHMARK_REPORT.md) içinde kaydedildi; VM-bağımlı bütçeler (`Boşta CPU`, `FAN_OPEN_PERM`, `files-lost-before-stop`) tek kullanımlık Fedora VM koşusuna kadar **hipotez** olarak kalır.
@@ -8,10 +8,10 @@
 > Bu belgedeki sayısal performans ve token bütçeleri **ölçülmemiş hipotezlerdir**. Faz 02 referans Fedora VM benchmark'ı tamamlanmadan hiçbir sayı "gerçekleşmiş performans" olarak sunulmaz. Bütçe aşımı ilgili fazın çıkış kapısını başarısız sayar.
 
 ## 1. Birincil ürün değer metrikleri
-Bu iki metrik KORU'nun gerçek kullanıcı değerini doğrudan ölçer:
+Bu iki metrik CyroWall'un gerçek kullanıcı değerini doğrudan ölçer:
 
 1. **Saldırı başına kaybedilen dosya sayısı (`files-lost-before-stop`):**
-   - *Tanım:* Sentetik fidye yazılımı simülatörü çalışmaya başladıktan sonra KORU'nun alarm üretmesine (`ALERT_ONLY`) veya şüpheli süreci durdurmasına (`SUSPEND`) kadar değiştirilen/bozulan korunan dosya sayısı.
+   - *Tanım:* Sentetik fidye yazılımı simülatörü çalışmaya başladıktan sonra CyroWall'un alarm üretmesine (`ALERT_ONLY`) veya şüpheli süreci durdurmasına (`SUSPEND`) kadar değiştirilen/bozulan korunan dosya sayısı.
    - *Neden kritik:* Düşük CPU veya yüksek olay/s hızı, saldırı 500 dosyayı şifreledikten sonra tepki veriliyorsa kullanıcıyı korumaz.
    - *Raporlama koşulu:* Simülatör yazma hızı (ör. 10, 50, 200 dosya/s), dosya boyutu, canary yerleşimi ve aktif durdurma mekanizması (ADR-010) ile birlikte raporlanır. "Sıfır veri kaybı" iddia edilmez.
 2. **Kaynak atfı doğruluğu (`source-attribution-accuracy`):**
@@ -49,7 +49,7 @@ Bu iki metrik KORU'nun gerçek kullanıcı değerini doğrudan ölçer:
 | **İsteğe bağlı yerel LLM açıklaması (Faz 11)** | Olay başına giriş `≤ 1.024` token, çıkış `≤ 256` token; zaman aşımı zorunlu | Varsayılan kapalı; yalnızca kullanıcı talebiyle (on-demand), redakte metaveri ile çalışır; hata/aşım durumunda deterministik şablon açıklamasına düşer |
 
 ## 4. Kaynak atfı ("Kaynağı belirleme") gereksinimi
-KORU her alarmda yalnızca olay sayısını değil, **kanıt listesi ve güven düzeyi** taşıyan bir kaynak atfı üretir. Kaynak atfı sıcak yolun dışında, sınırlı kuyruk ve zaman aşımıyla toplanır (kesin kanıt modeli Faz 06 / ADR-011 ile sabitlenir).
+CyroWall her alarmda yalnızca olay sayısını değil, **kanıt listesi ve güven düzeyi** taşıyan bir kaynak atfı üretir. Kaynak atfı sıcak yolun dışında, sınırlı kuyruk ve zaman aşımıyla toplanır (kesin kanıt modeli Faz 06 / ADR-011 ile sabitlenir).
 
 ### 4.1 Alarmda yer alacak atıf alanları
 | Alan | İçerik | Güvenilirlik ve gizlilik sınırı |
@@ -67,7 +67,7 @@ KORU her alarmda yalnızca olay sayısını değil, **kanıt listesi ve güven d
 | **`high`** | Olay anında doğrulanan süreç kimliği (`pidfd`/start-time) + tutarlı yürütülebilir dosya/hash + geçerli oturum bağlamı bir arada mevcut | Kaynak süreç güçlü teknik kanıtla tanımlandı (yine de kesin adli kanıt iddiası değildir) |
 | **`medium`** | Süreç kimliği doğrulandı ancak bazı ikincil bağlamlar eksik (ör. yorumlayıcı betiğinin üst zinciri kısmi veya üst süreç çıkmış) | Ana süreç doğrulandı, başlatılma bağlamı kısmi; inceleme önerilir |
 | **`low`** | Yalnızca kısıtlı veya geç yakalanan kimlik bilgisi mevcut (ör. silinmiş binary, hızlı sonlanan kısa ömürlü süreç, `pidfd` yok) | Zayıf kanıt; otomatik müdahale yapılmaz (`README.md` §4 madde 3) |
-| **`unknown`** | Kimlik doğrulanamadı, PID yeniden kullanımı şüphesi var, kanıtlar çelişkili veya veri eksik | KORU tahmin yürütmez; kullanıcıya belirsizliği açıkça bildirir ve otomatik müdahale yapmaz |
+| **`unknown`** | Kimlik doğrulanamadı, PID yeniden kullanımı şüphesi var, kanıtlar çelişkili veya veri eksik | CyroWall tahmin yürütmez; kullanıcıya belirsizliği açıkça bildirir ve otomatik müdahale yapmaz |
 
 ## 5. Doğrulama ve kalibrasyon planı
 - **Faz 02 (Referans VM PoC):** Boşta CPU/RSS, `fanotify` notify vs permission gecikmesi, olay hızı ve `/proc`+`pidfd` atıf toplama maliyeti ölçülür; §3.1 hipotezleri gerçek hedeflerle güncellenir.

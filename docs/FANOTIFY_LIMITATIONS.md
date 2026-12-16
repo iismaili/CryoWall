@@ -1,10 +1,10 @@
-# KORU — `fanotify` Sınırlılıkları, Kör Noktalar ve Destek Sınırları (`docs/FANOTIFY_LIMITATIONS.md`)
+# CyroWall — `fanotify` Sınırlılıkları, Kör Noktalar ve Destek Sınırları (`docs/FANOTIFY_LIMITATIONS.md`)
 
 **Faz:** 04 — Dosya olayı toplama  
 **İlgili belgeler:** [EVENT_MODEL.md](./EVENT_MODEL.md) · [SUPPORT_MATRIX.md](./SUPPORT_MATRIX.md) · [POC_RESULTS.md](./POC_RESULTS.md) · [ADR-001](./adr/ADR-001-fanotify-ve-ebpf-sorumluluk-sinirlari.md)
 
 > [!IMPORTANT]
-> `fanotify` güçlü bir yerel Linux VFS olay kaynağıdır ancak mutlak görünürlük sağlamaz. Aşağıdaki tüm sınırlılıklar KORU tasarımına işlenmiş olup kullanıcıya veya durum çıktılarına gizlenmeden yansıtılır.
+> `fanotify` güçlü bir yerel Linux VFS olay kaynağıdır ancak mutlak görünürlük sağlamaz. Aşağıdaki tüm sınırlılıklar CyroWall tasarımına işlenmiş olup kullanıcıya veya durum çıktılarına gizlenmeden yansıtılır.
 
 ---
 
@@ -12,17 +12,17 @@
 
 1. **Ayrıcalıksız `fanotify` (`!CAP_SYS_ADMIN`) süreç PID'lerini sıfırlar (Fedora 45 doğrulandı):**
    - Faz 04 canlı entegrasyon testinde (`fanotify_live_linux.rs`, `uid=1000`, çekirdek `7.3.8-300.fc45.x86_64`) Linux çekirdeğinin ayrıcalıksız `FAN_CLASS_NOTIF` grubunda diğer süreçlerin oluşturduğu dosya olaylarında `meta.pid = 0` döndürdüğü doğrulandı.
-   - **KORU davranışı:** `pid <= 0` olan her olay `AttributionConfidence::Unknown`, `NamespaceIsolation::Unresolved` ve `is_action_eligible() == false` olarak işaretlenir; asla tahmin yürütülmez. Gerçek koruma servisi (`korud.service`) bu nedenle `CAP_SYS_ADMIN` ile ayrıcalıklı sistem servisi olarak çalışır (`ADR-001`, `ADR-003`).
+   - **CyroWall davranışı:** `pid <= 0` olan her olay `AttributionConfidence::Unknown`, `NamespaceIsolation::Unresolved` ve `is_action_eligible() == false` olarak işaretlenir; asla tahmin yürütülmez. Gerçek koruma servisi (`cyrowalld.service`) bu nedenle `CAP_SYS_ADMIN` ile ayrıcalıklı sistem servisi olarak çalışır (`ADR-001`, `ADR-003`).
 2. **Ayrıcalıksız `FAN_MARK_INODE` özyinelemesizdir:**
-   - `FAN_MARK_FILESYSTEM` için `CAP_SYS_ADMIN` gerekir. `EPERM` durumunda `LinuxFanotifyObserver` `MarkScope::InodeDirectory` fallback'ine düşer, ancak bunu `privilege_degraded = true` ve `KORU-E3001:privilege_inode_fallback` ile açıkça raporlar; yeni alt dizinlerin otomatik izlenmediğini gizlemez.
+   - `FAN_MARK_FILESYSTEM` için `CAP_SYS_ADMIN` gerekir. `EPERM` durumunda `LinuxFanotifyObserver` `MarkScope::InodeDirectory` fallback'ine düşer, ancak bunu `privilege_degraded = true` ve `CYROWALL-E3001:privilege_inode_fallback` ile açıkça raporlar; yeni alt dizinlerin otomatik izlenmediğini gizlemez.
 3. **`FAN_REPORT_PIDFD` (Linux 6.2+ ve `CAP_SYS_ADMIN`):**
-   - Desteklenmediğinde veya `EPERM` alındığında otomatik olarak `/proc/<pid>/stat` (`starttime`) + `status` + `exe` fallback'ine geçilir ve `KORU-E3002:fan_report_pidfd_unavailable` görünür raporlanır; güven düzeyi `High` yerine en fazla `Medium` olur.
+   - Desteklenmediğinde veya `EPERM` alındığında otomatik olarak `/proc/<pid>/stat` (`starttime`) + `status` + `exe` fallback'ine geçilir ve `CYROWALL-E3002:fan_report_pidfd_unavailable` görünür raporlanır; güven düzeyi `High` yerine en fazla `Medium` olur.
 
 ---
 
 ## 2. Çekirdek Olay Semantiği ve Kör Noktalar
 
-| Sınırlılık | Teknik Gerçek | Doğrulama | KORU Azaltımı |
+| Sınırlılık | Teknik Gerçek | Doğrulama | CyroWall Azaltımı |
 |---|---|---|---|
 | **Yazma birleştirme (coalescing)** | Aynı dosya üzerinde 100× `write()` + `close()` tek birleşik olay (`create\|modify\|close_write`) olarak gelir; bayt ofseti/içerik verilmez. | Faz 02 & 04 canlı test | Skorlama tek `write` sayısına değil, benzersiz dosya sayısına, `CloseWrite`/`MovedTo`/`Delete` kalıplarına ve canary tetiğine dayanır. |
 | **`mmap(MAP_SHARED)` yazmaları** | Bellek eşlemeli yazmalar ve `msync()` `FAN_MODIFY` üretmez; yalnızca dosya kapatıldığında `FAN_CLOSE_WRITE` oluşur. | Faz 02 sandbox PoC | `CloseWrite` birincil sinyaldir; dosyayı uzun süre açık tutup `mmap` ile bozan süreç bilinen bir kör noktadır. |
@@ -38,7 +38,7 @@
 
 ## 3. Erken Dışlama (`FAN_MARK_IGNORE_SURV`) ve Görünürlük Kaybı
 
-- KORU kendi dizinlerini (`/var/lib/koru`, `/var/log/koru`, `/run/koru`) ve kullanıcının açıkça seçtiği yüksek hacimli önbellek/derleme dizinlerini (`excluded_paths`) dışlayarak olay hacmini erken azaltır.
+- CyroWall kendi dizinlerini (`/var/lib/cyrowall`, `/var/log/cyrowall`, `/run/cyrowall`) ve kullanıcının açıkça seçtiği yüksek hacimli önbellek/derleme dizinlerini (`excluded_paths`) dışlayarak olay hacmini erken azaltır.
 - Çekirdek `FAN_MARK_IGNORE_SURV` desteklemezse eski `FAN_MARK_IGNORED_MASK | FAN_MARK_IGNORED_SURV_MODIFY`, o da uygulanamazsa kullanıcı alanı kapsam filtresi devreye girer.
 - Dışlanan dizin sayısı, aktif `ignore_mark_mode` ve kullanıcı alanında filtrelenen olay sayısı (`ignore_excluded_events`) asla gizlenmez; `FanotifyHealthSnapshot` ve `IpcResponse::Status` içinde raporlanır.
 

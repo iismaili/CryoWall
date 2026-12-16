@@ -1,4 +1,4 @@
-# KORU cargo-deny politikası (ADR-009, SR-SC-01)
+# CyroWall cargo-deny politikası (ADR-009, SR-SC-01)
 [graph]
 targets = [
     { triple = "x86_64-unknown-linux-gnu" },

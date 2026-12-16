@@ -3,5 +3,5 @@ mode = "SUSPEND"
 
 [[protected_roots]]
 label = "LegacyDocs"
-path = "/tmp/koru-synthetic-fixture/LegacyDocs"
+path = "/tmp/cyrowall-synthetic-fixture/LegacyDocs"
 owner_uid = 1000

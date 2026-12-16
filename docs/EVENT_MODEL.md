@@ -1,4 +1,4 @@
-# KORU Olay Modeli ve Akış Sözleşmesi (`docs/EVENT_MODEL.md`)
+# CyroWall Olay Modeli ve Akış Sözleşmesi (`docs/EVENT_MODEL.md`)
 
 **Faz:** 04 — Dosya olayı toplama  
 **Şema sürümü:** `EVENT_SCHEMA_VERSION = 1` · `IPC_SCHEMA_VERSION = 1`  
@@ -8,7 +8,7 @@
 
 ## 1. İki Ayrık Arayüz (Gözlem vs. İzin)
 
-| Arayüz (`crates/koru-platform/src/fanotify`) | Çekirdek Sınıfı | Kullanılan Modlar | Bloklama / Fail-Safe Sözleşmesi |
+| Arayüz (`crates/cyrowall-platform/src/fanotify`) | Çekirdek Sınıfı | Kullanılan Modlar | Bloklama / Fail-Safe Sözleşmesi |
 |---|---|---|---|
 | **`NotificationEventStream`** (`LinuxFanotifyObserver`) | `FAN_CLASS_NOTIF` (`FAN_CLOEXEC \| FAN_NONBLOCK`) | `OBSERVE`, `ALERT_ONLY`, varsayılan `SUSPEND` | **Asla dosya G/Ç'sini bekletmez (`SR-FAIL-01`).** `sanitize_notify_mask()` tüm `FAN_*_PERM` bitlerini ayıklar. |
 | **`PermissionEventGate`** (`GuardedPermissionGate`) | Ayrı opt-in arayüz (`FAN_CLASS_CONTENT`) | Yalnızca açık opt-in `SUSPEND` (`permission_gating = true`) | `OFF`/`OBSERVE`/`ALERT_ONLY` modlarında oluşturulamaz. Yanıt bütçesi `<= 50 ms`, eşzamanlılık sınırı (`permission_max_inflight`), süre/hata/doygunlukta **fail-open (`FAN_ALLOW`)** ve 5 sn'de `>= 3` zaman aşımında devre kesici (notify-only düşüşü). |
@@ -17,11 +17,11 @@
 
 ## 2. Normalize Edilmiş Olay Şeması (`EventEnvelope` v1)
 
-Tanım: `crates/koru-events/src/event.rs` (tüm alanlar sabit, `#[serde(deny_unknown_fields)]`, maksimum JSON boyutu `8192 B`). **Dosya içeriği alanı şemada yoktur (`DH-01`).**
+Tanım: `crates/cyrowall-events/src/event.rs` (tüm alanlar sabit, `#[serde(deny_unknown_fields)]`, maksimum JSON boyutu `8192 B`). **Dosya içeriği alanı şemada yoktur (`DH-01`).**
 
 | Alan | Tür | Amaç ve Güvenlik/Gizlilik Kuralı |
 |---|---|---|
-| `schema_version` | `u16` (`1`) | Sürüm uyumsuzluğu `KORU-E2001` ile reddedilir. |
+| `schema_version` | `u16` (`1`) | Sürüm uyumsuzluğu `CYROWALL-E2001` ile reddedilir. |
 | `sequence_id` | `u64` | Monotonik olay sıra numarası. |
 | `event.monotonic_ns` | `u64` | Kayan pencere ve hız hesaplamaları için monotonik saat (`CLOCK_MONOTONIC`). |
 | `event.wall_time_ms` | `u64` | Denetim/görünüm için Unix epoch milisaniyesi. |
@@ -46,7 +46,7 @@ Tanım: `crates/koru-events/src/event.rs` (tüm alanlar sabit, `#[serde(deny_unk
 
 - **Seçilen gözlem maskesi (`ADR-001`):** `FAN_CLOSE_WRITE | FAN_MODIFY | FAN_CREATE | FAN_DELETE | FAN_MOVED_FROM | FAN_MOVED_TO | FAN_ONDIR` (inode fallback'inde `+ FAN_EVENT_ON_CHILD`). Gürültülü salt-okunur maskeler (`FAN_OPEN`, `FAN_ACCESS`, `FAN_CLOSE_NOWRITE`) bilinçli olarak dışarıda tutulur.
 - **Güvenilmeyen yol denetimi:** `DFID_NAME` dosya adları ve `/proc/self/fd/<fd>` sonuçları güvenilmeyen girdi sayılır; gömülü NUL, `..`, segment içi `/`, ve korunan kök dışına taşan symlink hedefleri reddedilip `unsafe_path_rejected` sayacına işlenir.
-- **Erken dışlama ve görünürlük:** `/var/lib/koru`, `/var/log/koru`, `/run/koru` ve kullanıcının `excluded_paths` dizinleri `FAN_MARK_IGNORE_SURV` (desteklenmezse `FAN_MARK_IGNORED_MASK` / kullanıcı alanı filtresi) ile dışlanır; `ignore_mark_mode`, `ignore_marks_installed` ve `ignore_excluded_events` sayaçları `FanotifyHealthSnapshot` ve `IpcResponse::Status` içinde açıkça raporlanır.
+- **Erken dışlama ve görünürlük:** `/var/lib/cyrowall`, `/var/log/cyrowall`, `/run/cyrowall` ve kullanıcının `excluded_paths` dizinleri `FAN_MARK_IGNORE_SURV` (desteklenmezse `FAN_MARK_IGNORED_MASK` / kullanıcı alanı filtresi) ile dışlanır; `ignore_mark_mode`, `ignore_marks_installed` ve `ignore_excluded_events` sayaçları `FanotifyHealthSnapshot` ve `IpcResponse::Status` içinde açıkça raporlanır.
 
 ---
 
@@ -54,15 +54,15 @@ Tanım: `crates/koru-events/src/event.rs` (tüm alanlar sabit, `#[serde(deny_unk
 
 | Durum | `OBSERVE` / `ALERT_ONLY` | `SUSPEND` (varsayılan notify) | `SUSPEND` + opt-in `permission_gating` | CLI / IPC Yansıması (`IpcResponse::Status`) |
 |---|---|---|---|---|
-| **`FAN_Q_OVERFLOW` veya iç kuyruk taşması** | İzleme sürer; G/Ç bloklanmaz | Otomatik `SUSPEND` geçici olarak `ALERT_ONLY` düzeyine düşer (`degraded_cooldown`) | Aynı + izin olayları fail-open | `health=degraded`, `kernel_overflow_total` / `userspace_dropped_total` + `KORU-E4001` |
-| **Permission deadline (`> 50 ms`) / doygunluk** | Kullanılmaz | Kullanılmaz | Anında `FAN_ALLOW` (fail-open); 5 sn'de `>= 3` aşım → devre kesici açılır, notify-only fallback | `health=degraded`/`observe_fallback`, `permission_timeouts_total` + `KORU-E3002` |
-| **Yetki eksikliği (`EPERM` → inode / `pidfd` yok)** | `InodeDirectory` / `/proc` fallback ile gözlem sürer | Otomatik `SUSPEND` `ALERT_ONLY` düzeyine düşer | Başlatılmaz | `health=observe_fallback`, `privilege_degraded=true`, `KORU-E3001`/`KORU-E3002` |
-| **Daemon yeniden başlatma** | Yeniden başlangıç bayrağı görünür | Kurtarma/doğrulama tamamlanana kadar görünür | İşaretler yeniden kurulur | `restart_recovery_pending=true`, `KORU-E3002:daemon_restarted_recovery_pending` |
+| **`FAN_Q_OVERFLOW` veya iç kuyruk taşması** | İzleme sürer; G/Ç bloklanmaz | Otomatik `SUSPEND` geçici olarak `ALERT_ONLY` düzeyine düşer (`degraded_cooldown`) | Aynı + izin olayları fail-open | `health=degraded`, `kernel_overflow_total` / `userspace_dropped_total` + `CYROWALL-E4001` |
+| **Permission deadline (`> 50 ms`) / doygunluk** | Kullanılmaz | Kullanılmaz | Anında `FAN_ALLOW` (fail-open); 5 sn'de `>= 3` aşım → devre kesici açılır, notify-only fallback | `health=degraded`/`observe_fallback`, `permission_timeouts_total` + `CYROWALL-E3002` |
+| **Yetki eksikliği (`EPERM` → inode / `pidfd` yok)** | `InodeDirectory` / `/proc` fallback ile gözlem sürer | Otomatik `SUSPEND` `ALERT_ONLY` düzeyine düşer | Başlatılmaz | `health=observe_fallback`, `privilege_degraded=true`, `CYROWALL-E3001`/`CYROWALL-E3002` |
+| **Daemon yeniden başlatma** | Yeniden başlangıç bayrağı görünür | Kurtarma/doğrulama tamamlanana kadar görünür | İşaretler yeniden kurulur | `restart_recovery_pending=true`, `CYROWALL-E3002:daemon_restarted_recovery_pending` |
 
 ---
 
 ## 5. Tanımlayıcı (FD) ve Bellek Sınırları
 
-- Her ham çekirdek tanımlayıcısı (`fan_fd`, `meta.fd`, `FAN_EVENT_INFO_TYPE_PIDFD`) `crates/koru-platform/src/fanotify/sys.rs` içinde derhal `std::os::fd::OwnedFd` içine alınır; her hata, parse hatası veya erken çıkış dalında RAII ile kapatılır.
+- Her ham çekirdek tanımlayıcısı (`fan_fd`, `meta.fd`, `FAN_EVENT_INFO_TYPE_PIDFD`) `crates/cyrowall-platform/src/fanotify/sys.rs` içinde derhal `std::os::fd::OwnedFd` içine alınır; her hata, parse hatası veya erken çıkış dalında RAII ile kapatılır.
 - Olay okuma tamponu (`AlignedEventBuffer`, varsayılan `16 KiB`, `4 KiB..=64 KiB` arası yapılandırılabilir) başlangıçta bir kez ayrılır; sıcak yolda okuma başına dinamik bellek ayrımı yoktur.
 - `dir_handles` (`<= 4096`), `ProcessIdentityCache` (`max_tracked_processes`) ve `BoundedRingQueue` (`event_queue_capacity`) sabit üst sınırlıdır.

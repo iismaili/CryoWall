@@ -1,0 +1,29 @@
+//! Optional eBPF telemetry domain layer: versioned fixed-size ABI, bounded configuration,
+//! cross-source deduplication, short-lived process context cache, and drop accounting
+//! (`ADR-001`, `ADR-002`, `ADR-009`, `ADR-012`).
+
+pub mod abi;
+pub mod config;
+pub mod pipeline;
+
+pub use abi::{
+    EBPF_ABI_VERSION, EBPF_CFG_ENABLE_EXEC_ARGV, EBPF_CFG_ENABLE_NET_CONNECT,
+    EBPF_CFG_ENABLE_OPEN_WRITE, EBPF_CFG_ENABLE_RENAME, EBPF_CFG_EXCLUDE_CGROUPS, EBPF_COMM_LEN,
+    EBPF_FILTER_CFG_SIZE_V1, EBPF_FLAG_ARGV_SUMMARY_PRESENT, EBPF_FLAG_HINT_TRUNCATED,
+    EBPF_FLAG_NET_CONNECT_PRESENT, EBPF_FLAG_PATH_PREFIX_MATCHED, EBPF_FLAG_WRITE_INTENT,
+    EBPF_PATH_HINT_LEN, EBPF_RECORD_SIZE_V1, EbpfEventKind, EbpfVolumeFilterConfig,
+    ExecArgvSummary, NetConnectMetadata, ParsedEbpfRecord, RawEbpfRecordV1, parse_raw_ebpf_record,
+};
+pub use config::{
+    DEFAULT_DEDUP_TABLE_CAPACITY, DEFAULT_DEDUP_WINDOW_MS, DEFAULT_EBPF_MAX_BATCH,
+    DEFAULT_EBPF_OBJECT_PATH, DEFAULT_EBPF_QUEUE_CAPACITY, DEFAULT_EBPF_RINGBUF_BYTES,
+    DEFAULT_PROCESS_CONTEXT_CACHE, EbpfTelemetryConfig, MAX_DEDUP_TABLE_CAPACITY,
+    MAX_DEDUP_WINDOW_MS, MAX_EBPF_BATCH_LIMIT, MAX_EBPF_CGROUP_FILTERS, MAX_EBPF_PATH_PREFIX_BYTES,
+    MAX_EBPF_QUEUE_CAPACITY, MAX_EBPF_RINGBUF_BYTES, MAX_PROCESS_CONTEXT_CACHE,
+    MIN_DEDUP_TABLE_CAPACITY, MIN_DEDUP_WINDOW_MS, MIN_EBPF_QUEUE_CAPACITY, MIN_EBPF_RINGBUF_BYTES,
+    MIN_PROCESS_CONTEXT_CACHE,
+};
+pub use pipeline::{
+    DedupCategory, EBPF_TELEMETRY_ROOT_LABEL, EbpfIngestOutcome, EbpfPipelineHealth,
+    EbpfProcessContext, EbpfTelemetryPipeline, EventDeduplicator, NormalizedEbpfEvent,
+};

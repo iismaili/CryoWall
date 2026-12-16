@@ -7,7 +7,7 @@
 ## Bağlam
 Linux `fanotify` iki kökten farklı olay sınıfı sunar:
 - **Asenkron gözlem (`FAN_CLASS_NOTIF` — ör. `FAN_CLOSE_WRITE`, `FAN_CREATE`, `FAN_MOVED_TO`):** Dosya G/Ç çağrısını hiçbir durumda bekletmez.
-- **Senkron izin denetimi (`FAN_CLASS_CONTENT` — ör. `FAN_OPEN_PERM`):** Çekirdek, dosya `open()` çağrısını `korud` `FAN_ALLOW` veya `FAN_DENY` yanıtı dönene kadar askıya alır.
+- **Senkron izin denetimi (`FAN_CLASS_CONTENT` — ör. `FAN_OPEN_PERM`):** Çekirdek, dosya `open()` çağrısını `cyrowalld` `FAN_ALLOW` veya `FAN_DENY` yanıtı dönene kadar askıya alır.
 
 Daemon yavaşladığında (ör. ağır CPU/disk yükü veya kilitlenme) senkron `FAN_OPEN_PERM` tüm masaüstü dosya erişimlerini doğrudan geciktirir veya dondurur (`T-04`).
 

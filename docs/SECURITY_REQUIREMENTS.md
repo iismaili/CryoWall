@@ -1,4 +1,4 @@
-# KORU — Güvenlik Gereksinimleri ve Kurtarma Yetki Modeli
+# CyroWall — Güvenlik Gereksinimleri ve Kurtarma Yetki Modeli
 
 **Faz:** 01 — Tehdit modeli ve güvenlik gereksinimleri  
 **Durum:** Onaylandı (Faz 01)  
@@ -13,10 +13,10 @@
 
 | ID | Gereksinim | Karşıladığı tehdit |
 |---|---|---|
-| **SR-AUTH-01** | **Ayrıcalık ayrımı:** İzleme, politika, incident günlüğü ve müdahale ayrıcalıklı sistem servisi (`korud`, root / dar Linux capability seti + systemd hardening) içinde çalışır. Masaüstü bildirimleri ve kullanıcı etkileşimi ayrıcalıksız `koru-agent` (`systemd --user`) üzerinden yürütülür; `korud` kullanıcının D-Bus oturumuna doğrudan bağlanmaz. | `T-07`, `T-18` |
-| **SR-AUTH-02** | **IPC kimlik, yetkilendirme ve hız sınırı:** `korud` yerel Unix domain socket üzerinden yalnızca versiyonlu ve maksimum boyutu sınırlı mesaj şeması kabul eder; eşzamanlı bağlantı sayısı ve UID başına istek hızı sınırlandırılır. Her bağlantıda `SO_PEERCRED` (UID/GID/PID) + süreç kimliği doğrulanır. Ayrıcalıklı durum değiştiren işlemler (`SUSPEND` açma, `OFF`, `Resume`, global politika/allowlist) polkit yetkilendirmesi veya eşdeğer ayrıcalıklı doğrulama gerektirir (kesin akış: Faz 02 ADR-003). | `T-03`, `T-07`, `T-17` |
+| **SR-AUTH-01** | **Ayrıcalık ayrımı:** İzleme, politika, incident günlüğü ve müdahale ayrıcalıklı sistem servisi (`cyrowalld`, root / dar Linux capability seti + systemd hardening) içinde çalışır. Masaüstü bildirimleri ve kullanıcı etkileşimi ayrıcalıksız `cyrowall-agent` (`systemd --user`) üzerinden yürütülür; `cyrowalld` kullanıcının D-Bus oturumuna doğrudan bağlanmaz. | `T-07`, `T-18` |
+| **SR-AUTH-02** | **IPC kimlik, yetkilendirme ve hız sınırı:** `cyrowalld` yerel Unix domain socket üzerinden yalnızca versiyonlu ve maksimum boyutu sınırlı mesaj şeması kabul eder; eşzamanlı bağlantı sayısı ve UID başına istek hızı sınırlandırılır. Her bağlantıda `SO_PEERCRED` (UID/GID/PID) + süreç kimliği doğrulanır. Ayrıcalıklı durum değiştiren işlemler (`SUSPEND` açma, `OFF`, `Resume`, global politika/allowlist) polkit yetkilendirmesi veya eşdeğer ayrıcalıklı doğrulama gerektirir (kesin akış: Faz 02 ADR-003). | `T-03`, `T-07`, `T-17` |
 | **SR-MULTI-01** | **Kullanıcı-başına kapsam ve rıza:** Politika ve korunan yollar UID'e bağlı saklanır. Bir kullanıcı yalnızca kendi sahip olduğu dizinleri koruma kapsamına alabilir; başka bir kullanıcının ev dizini o kullanıcının veya yöneticinin açık rızası olmadan kapsama alınamaz. | `T-14`, `T-17` |
-| **SR-MULTI-02** | **Çapraz kullanıcı izolasyonu:** `koru-agent` ve `koructl` yalnızca çağıran UID'in kendi koruma alanlarına ait redakte bildirimleri ve incident özetlerini görür. Paylaşımlı çok-UID ortak klasörler MVP'de desteklenmez. | `T-14`, `T-17` |
+| **SR-MULTI-02** | **Çapraz kullanıcı izolasyonu:** `cyrowall-agent` ve `cyrowallctl` yalnızca çağıran UID'in kendi koruma alanlarına ait redakte bildirimleri ve incident özetlerini görür. Paylaşımlı çok-UID ortak klasörler MVP'de desteklenmez. | `T-14`, `T-17` |
 
 ---
 
@@ -38,10 +38,10 @@
 
 | ID | Gereksinim | Karşıladığı tehdit |
 |---|---|---|
-| **SR-RESP-01** | **Varsayılan mod ve opt-in kuralı:** Kurulum sonrası varsayılan mod `ALERT_ONLY`'dir. KORU hiçbir koşulda kendi modunu `SUSPEND`'e yükseltmez veya izleme kapsamını genişletmez. MVP'de `SIGKILL`, dosya karantinası, toplu silme ve otomatik restore yoktur. | `T-10` |
-| **SR-RESP-02** | **Değiştirilemez kritik süreç koruması:** PID 1, çekirdek iş parçacıkları (`PF_KTHREAD`), KORU bileşenleri (`korud`, `koru-agent`, kurtarma CLI), `systemd` sistem/oturum birimleri, `dbus`, `polkit`, display manager ve KDE Plasma çekirdek oturum süreçleri hiçbir koşulda otomatik askıya alınmaz. | `T-10` |
+| **SR-RESP-01** | **Varsayılan mod ve opt-in kuralı:** Kurulum sonrası varsayılan mod `ALERT_ONLY`'dir. CyroWall hiçbir koşulda kendi modunu `SUSPEND`'e yükseltmez veya izleme kapsamını genişletmez. MVP'de `SIGKILL`, dosya karantinası, toplu silme ve otomatik restore yoktur. | `T-10` |
+| **SR-RESP-02** | **Değiştirilemez kritik süreç koruması:** PID 1, çekirdek iş parçacıkları (`PF_KTHREAD`), CyroWall bileşenleri (`cyrowalld`, `cyrowall-agent`, kurtarma CLI), `systemd` sistem/oturum birimleri, `dbus`, `polkit`, display manager ve KDE Plasma çekirdek oturum süreçleri hiçbir koşulda otomatik askıya alınmaz. | `T-10` |
 | **SR-RESP-03** | **Modüler karar-eylem ayrımı:** Tespit/skorlama motoru doğrudan `kill(2)` veya `pidfd_send_signal` çağırmaz. Eylem yalnızca ayrı `ResponseController` bileşeninden politika, korumalı liste, allowlist ve kimlik doğrulaması geçtikten sonra yürütülür. | `T-01`, `T-10` |
-| **SR-RESP-04** | **Self-`SIGCONT` ve ajan ölümü izlemesi:** Askıya alınmış bir sürecin KORU onayı olmadan çalışır (`RUNNING`) duruma geçmesi izlenir ve tespit edildiğinde yüksek öncelikli görünür alarm + incident güncellemesi üretilir. `koru-agent` bağlantısının beklenmedik kesilmesi audit/durum kaydına işlenir. (Faz 02 ADR-010'da `SIGSTOP` ile `cgroup.freeze` / `FAN_DENY` dirençleri kıyaslanır.) | `T-07` |
+| **SR-RESP-04** | **Self-`SIGCONT` ve ajan ölümü izlemesi:** Askıya alınmış bir sürecin CyroWall onayı olmadan çalışır (`RUNNING`) duruma geçmesi izlenir ve tespit edildiğinde yüksek öncelikli görünür alarm + incident güncellemesi üretilir. `cyrowall-agent` bağlantısının beklenmedik kesilmesi audit/durum kaydına işlenir. (Faz 02 ADR-010'da `SIGSTOP` ile `cgroup.freeze` / `FAN_DENY` dirençleri kıyaslanır.) | `T-07` |
 | **SR-RESP-05** | **Çok süreçli fan-out ayrımı (skorlama vs eylem):** Risk motoru olayları tek PID'in yanı sıra cgroup / systemd scope / üst-süreç grubu düzeyinde toplulaştırarak çok süreçli saldırıları tespit ve rapor eder. Ancak MVP'de **otomatik müdahale yalnızca doğrulanmış aktif fail sürece uygulanır**; üst/kardeş süreç ağacı otomatik askıya alınmaz (lineage yalnızca bağlamdır). | `T-08` |
 
 ---
@@ -52,10 +52,10 @@ Bu bölüm `T-11` tehdidine ve `README.md` §4 madde 6–7'ye karşılık gelen 
 
 | ID | Gereksinim |
 |---|---|
-| **SR-REC-01** | **Kalıcı incident kaydı (write-ahead):** KORU bir süreci askıya almadan hemen önce (veya durdurma işlemiyle eşzamanlı `fsync` edilerek) root-only incident günlüğüne benzersiz `incident_id`, doğrulanmış süreç kimliği (`pid`, `starttime`, `uid`, `exe_path`, `exe_sha256`, varsa `cgroup`), uygulanan KORU eylemi (`SIGSTOP` vb.), monotonik + duvar saati zaman damgası ve tetikleyen kanıt özetini yazar. Kalıcı kayıt yazılamaz veya `fsync` başarısız olursa otomatik `SUSPEND` iptal edilir ve görünür `degraded` / `ALERT_ONLY` uyarısı üretilir. |
-| **SR-REC-02** | **Durdurma sahipliği korelasyonu:** `Resume` öncesinde KORU şu kontrolleri uygular: (a) süreç hâlâ aynı `pid` + `starttime` + `exe` kimliğine sahip mi, (b) `/proc/<pid>/status` içinde `State: T (stopped)` görünüyor mu, (c) `TracerPid != 0` ise sürecin bir debugger (`gdb`/`strace`) tarafından tutulduğu uyarısı verilir, (d) süreç zaten KORU eyleminden önce durmuşsa veya birden fazla stop sinyali şüphesi varsa sahiplik **`ambiguous` (belirsiz)** olarak işaretlenir. |
+| **SR-REC-01** | **Kalıcı incident kaydı (write-ahead):** CyroWall bir süreci askıya almadan hemen önce (veya durdurma işlemiyle eşzamanlı `fsync` edilerek) root-only incident günlüğüne benzersiz `incident_id`, doğrulanmış süreç kimliği (`pid`, `starttime`, `uid`, `exe_path`, `exe_sha256`, varsa `cgroup`), uygulanan CyroWall eylemi (`SIGSTOP` vb.), monotonik + duvar saati zaman damgası ve tetikleyen kanıt özetini yazar. Kalıcı kayıt yazılamaz veya `fsync` başarısız olursa otomatik `SUSPEND` iptal edilir ve görünür `degraded` / `ALERT_ONLY` uyarısı üretilir. |
+| **SR-REC-02** | **Durdurma sahipliği korelasyonu:** `Resume` öncesinde CyroWall şu kontrolleri uygular: (a) süreç hâlâ aynı `pid` + `starttime` + `exe` kimliğine sahip mi, (b) `/proc/<pid>/status` içinde `State: T (stopped)` görünüyor mu, (c) `TracerPid != 0` ise sürecin bir debugger (`gdb`/`strace`) tarafından tutulduğu uyarısı verilir, (d) süreç zaten CyroWall eyleminden önce durmuşsa veya birden fazla stop sinyali şüphesi varsa sahiplik **`ambiguous` (belirsiz)** olarak işaretlenir. |
 | **SR-REC-03** | **Otomatik `Resume` yasağı ve zorunlu kullanıcı onayı:** Daemon çökmesi, yeniden başlatma, yükseltme veya `OFF` moduna geçişte **asla otomatik `SIGCONT` gönderilmez**. `Resume` komutu kullanıcıya doğrulanmış süreç kimliğini, mevcut durumu ve stop sahipliği sonucunu gösterir; açık kullanıcı onayı (belirsiz sahiplikte ek uyarı ve açık teyit) olmadan sinyal göndermez. PID yeniden kullanımı tespit edilirse işlem reddedilir. |
-| **SR-REC-04** | **Daemon/UI arızasında acil kurtarma (`emergency-status` / `emergency-resume`):** `korud` çalışmıyorken, çöktüğünde veya D-Bus/KDE arayüzü erişilemez olduğunda kullanılabilen, daemon IPC'sine bağımlı olmayan yerel acil kurtarma komutu sağlanır. Bu araç doğrudan root-only incident günlüğünü (bütünlüğünü doğrulayarak) okur, yalnızca KORU sahipliğindeki açık `SUSPENDED` kayıtları `/proc` ile karşılaştırıp listeler (`emergency-status`) ve kullanıcının açık onayıyla doğrulanmış süreci devam ettirip sonucu günlüğe yazar (`emergency-resume`). |
+| **SR-REC-04** | **Daemon/UI arızasında acil kurtarma (`emergency-status` / `emergency-resume`):** `cyrowalld` çalışmıyorken, çöktüğünde veya D-Bus/KDE arayüzü erişilemez olduğunda kullanılabilen, daemon IPC'sine bağımlı olmayan yerel acil kurtarma komutu sağlanır. Bu araç doğrudan root-only incident günlüğünü (bütünlüğünü doğrulayarak) okur, yalnızca CyroWall sahipliğindeki açık `SUSPENDED` kayıtları `/proc` ile karşılaştırıp listeler (`emergency-status`) ve kullanıcının açık onayıyla doğrulanmış süreci devam ettirip sonucu günlüğe yazar (`emergency-resume`). |
 | **SR-REC-05** | **Acil kurtarma yetki modeli:** `emergency-status` / `emergency-resume` yüksek ayrıcalıklı bir işlemi (root-only günlük okuma ve başka/durmuş sürece sinyal gönderme) yürüttüğü için `pkexec`/polkit veya `sudo`/root oturumu üzerinden açık yönetici/kullanıcı yetkilendirmesi ile çalışır; rastgele bir standart süreç (aynı-UID saldırgan `P5`) tarafından sessizce çağrılıp başka süreçlere keyfi `SIGCONT` göndermek için kullanılamaz. Günlük bütünlüğü bozulmuşsa araç bunu açıkça bildirir ve körlemesine sinyal göndermez. |
 
 ---
@@ -70,10 +70,10 @@ Bu bölüm `T-11` tehdidine ve `README.md` §4 madde 6–7'ye karşılık gelen 
 | **SR-FAIL-01** | **Salt-gözlem modlarında bloklama yasağı:** `OFF`, `OBSERVE` ve `ALERT_ONLY` modlarında hiçbir `FAN_*_PERM` (permission) işareti kaydedilmez; dosya G/Ç'si asla bekletilmez. | `T-04` |
 | **SR-FAIL-02** | **Görünür fail-safe ve güvenli düşüş:** Kuyruk taşması (`FAN_Q_OVERFLOW` veya iç drop), permission timeout veya bileşen hatası asla sessiz kalmaz. Eksik telemetri penceresinde otomatik `SUSPEND` geçici olarak `ALERT_ONLY` düzeyine düşürülür ve durum kullanıcıya bildirilir. | `T-03`, `T-04` |
 | **SR-FAIL-03** | **Permission timeout koruması:** Faz 02 ADR-008/010 permission-gating kullanımını onaylarsa, her izin olayı sıkı zaman aşımında fail-open (`FAN_ALLOW`) döner ve tekrarlayan timeout'ta permission-gating otomatik olarak notify moduna düşer. | `T-04` |
-| **SR-FAIL-04** | **Opsiyonel eBPF ve sistem bütünlüğü:** eBPF yüklenememesi (Secure Boot, kernel lockdown, BTF yokluğu) sessiz hata üretmez; daemon `fanotify`-only moda geçip durumu raporlar. KORU hiçbir zaman Secure Boot, kernel lockdown veya SELinux'u devre dışı bırakmayı istemez/önermez. | `T-05` |
+| **SR-FAIL-04** | **Opsiyonel eBPF ve sistem bütünlüğü:** eBPF yüklenememesi (Secure Boot, kernel lockdown, BTF yokluğu) sessiz hata üretmez; daemon `fanotify`-only moda geçip durumu raporlar. CyroWall hiçbir zaman Secure Boot, kernel lockdown veya SELinux'u devre dışı bırakmayı istemez/önermez. | `T-05` |
 | **SR-DOS-01** | **Sabit bellekli sıcak yol:** Tüm olay kuyrukları, kayan pencereler (monotonik saat), süreç haritaları ve entropi örnekleme tamponları sabit üst sınıra (bounded) sahiptir. | `T-03` |
 | **SR-DOS-02** | **Ağır işlerin ayrılması:** Dosya hash, sınırlı entropi örneklemesi, kaynak atfı, snapshot ve opsiyonel LLM sıcak yolun dışında, bağımsız sınırlı kuyruk ve zaman aşımıyla yürütülür. | `T-03` |
-| **SR-DOS-03** | **Kaynak tavanları:** `korud` systemd servis biriminde bellek (`MemoryMax`), CPU kotası ve dosya tanıtıcı sınırları tanımlanır; tavan yaklaşımı/aşımı görünür metrik üretir. | `T-03`, `T-18` |
+| **SR-DOS-03** | **Kaynak tavanları:** `cyrowalld` systemd servis biriminde bellek (`MemoryMax`), CPU kotası ve dosya tanıtıcı sınırları tanımlanır; tavan yaklaşımı/aşımı görünür metrik üretir. | `T-03`, `T-18` |
 
 ---
 
@@ -81,7 +81,7 @@ Bu bölüm `T-11` tehdidine ve `README.md` §4 madde 6–7'ye karşılık gelen 
 
 | ID | Gereksinim | Karşıladığı tehdit |
 |---|---|---|
-| **SR-CAN-01** | **Öngörülemez canary yerleşimi:** Canary dosyaları küresel tek bir sabit ad/imza taşımaz; kurulum ve dizin bazında türetilen adlarla oluşturulur ve metadata'sı yalnızca root-only KORU deposunda tutulur (ayrıntı: Faz 05 ADR-005). | `T-06` |
+| **SR-CAN-01** | **Öngörülemez canary yerleşimi:** Canary dosyaları küresel tek bir sabit ad/imza taşımaz; kurulum ve dizin bazında türetilen adlarla oluşturulur ve metadata'sı yalnızca root-only CyroWall deposunda tutulur (ayrıntı: Faz 05 ADR-005). | `T-06` |
 | **SR-CAN-02** | **Düşük yanlış pozitif kuralı:** Canary'nin yalnızca okunması (`open`/`read`) tek başına `SUSPEND` veya yüksek öncelikli alarm üretmez; yüksek ağırlıklı canary sinyali **yazma, değiştirme, yeniden adlandırma veya silme** olaylarına bağlanır. | `T-06`, `T-12` |
 | **SR-CAN-03** | **Canary bütünlük denetimi:** Canary dosyalarının beklenmedik kaybı/bozulması periyodik veya olay tabanlı izlenir; saldırganın canary'i sessizce kaldırması görünür uyarı üretir. | `T-06` |
 | **SR-CAN-04** | **Bildirim birleştirme ve önceliklendirme:** Tekrarlayan olaylar süreç/incident bazında birleştirilir (coalescing) ve oran sınırlamasına (rate limit) tabi tutulur; bastırılan sayı kullanıcıya gösterilir. `SUSPEND`, self-`SIGCONT` ve `degraded` uyarıları gürültülü düşük öncelikli olaylar tarafından bastırılmaz. | `T-12` |
@@ -92,7 +92,7 @@ Bu bölüm `T-11` tehdidine ve `README.md` §4 madde 6–7'ye karşılık gelen 
 
 | ID | Gereksinim | Karşıladığı tehdit |
 |---|---|---|
-| **SR-STORE-01** | **Root-only izin modeli:** Yapılandırma (`/etc/koru`), incident/audit günlüğü (`/var/lib/koru`, `/var/log/koru`) ve yönetilen Btrfs snapshot kökü `root:root` `0700`/`0600` (veya yalnızca ayrıcalıklı servis hesabına yazılı) izinlerle korunur; standart kullanıcı süreçleri yazamaz. | `T-07`, `T-13` |
+| **SR-STORE-01** | **Root-only izin modeli:** Yapılandırma (`/etc/cyrowall`), incident/audit günlüğü (`/var/lib/cyrowall`, `/var/log/cyrowall`) ve yönetilen Btrfs snapshot kökü `root:root` `0700`/`0600` (veya yalnızca ayrıcalıklı servis hesabına yazılı) izinlerle korunur; standart kullanıcı süreçleri yazamaz. | `T-07`, `T-13` |
 | **SR-STORE-02** | **Incident günlüğü bütünlüğü:** Kalıcı incident günlüğü eklemeli (append-only) yapıda tutulur ve her kayıt önceki kaydın özetini içeren hash zinciri (veya makine-yerel root-only anahtarlı MAC) ile bütünlük kontrolüne tabi tutulur; kurcalama tespitinde görünür güvenlik uyarısı üretilir. | `T-13` |
 | **SR-STORE-03** | **Disk ve kota koruması:** Log/incident depoları sabit saklama süresi ve boyut tavanıyla döndürülür (`DATA_HANDLING.md` §4). Opsiyonel Btrfs snapshot (Faz 09) yalnızca disk boş alan eşiği yeterliyse alınır, eski snapshot'lar politika dahilinde budanır ve snapshot'ın yedekleme olmadığı açıkça belirtilir. | `T-13` |
 | **SR-STORE-04** | **Hassas veri ayrımı:** Tam dosya yolları ve kısıtlı komut satırı bağlamı yalnızca root-only incident günlüğünde tutulur; bildirimler ve genel loglar redakte edilir (`DATA_HANDLING.md`). | `T-14` |
@@ -102,7 +102,7 @@ Bu bölüm `T-11` tehdidine ve `README.md` §4 madde 6–7'ye karşılık gelen 
 | **SR-LLM-04** | **Güvenli çıktı sunumu:** LLM çıktısı UI/CLI'da güvenilmeyen düz metin olarak işlenir (HTML/script/escape-sequence çalıştırılmaz) ve "yalnızca bilgilendirici özet" etiketi taşır. | `T-15` |
 | **SR-SC-01** | **Bağımlılık ve lisans hijyeni:** Her bağımlılık gerekçelendirilir, `Cargo.lock` repoya işlenir; CI'da `cargo-deny` (lisans + kaynak + zafiyet) ve `cargo-audit` çalıştırılır; eBPF/GPL uyumu ADR-009 ile sabitlenir. | `T-16` |
 | **SR-SC-02** | **İmzalı dağıtım ve anahtar güvenliği:** Yayın paketleri ve checksum dosyaları imzalanır; imzalama anahtarları asla repoda tutulmaz; anahtar iptal ve rotasyon süreci Faz 13–14'te belgelenir; SBOM üretilir. | `T-16` |
-| **SR-SC-03** | **Ağsız çalışma ve self-updater yasağı:** KORU varsayılan olarak ağ bağlantısı açmaz, gelen bağlantı dinlemez ve kendi kendini güncelleyen bir mekanizma içermez. | `T-16` |
+| **SR-SC-03** | **Ağsız çalışma ve self-updater yasağı:** CyroWall varsayılan olarak ağ bağlantısı açmaz, gelen bağlantı dinlemez ve kendi kendini güncelleyen bir mekanizma içermez. | `T-16` |
 | **SR-SC-04** | **Proje sitesi güvenliği:** Proje web sitesi yalnızca statik içerik sunar; HTTPS-only (HSTS), sıkı CSP, sıfır 3. taraf betik/font/analitik, sıfır çerez, `security.txt` ve `SECURITY.md` zorunludur (Faz 14). | `T-16` |
 
 ---

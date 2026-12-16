@@ -1,6 +1,6 @@
 #![no_main]
 
-use koru_core::parse_and_migrate_config;
+use cyrowall_core::parse_and_migrate_config;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

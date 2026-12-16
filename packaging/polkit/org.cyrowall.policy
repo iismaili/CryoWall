@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  CyroWall Polkit Policy (ADR-003, Faz 10)
+  Enforces interactive active-session authorization for privileged local IPC and CLI actions
+  so a background same-UID attacker cannot silently disable protection, alter scope,
+  resume a suspended process, or read root-only sensitive paths.
+-->
+<policyconfig>
+  <vendor>CyroWall</vendor>
+  <vendor_url>https://github.com/cyrowall/cyrowall</vendor_url>
+  <icon_name>security-high</icon_name>
+
+  <action id="org.cyrowall.manage-scope">
+    <description>Manage CyroWall protected directories</description>
+    <description xml:lang="tr">CyroWall koruma dizinlerini yönet</description>
+    <message>Authentication is required to add or remove a CyroWall protected directory.</message>
+    <message xml:lang="tr">CyroWall koruma dizini eklemek veya çıkarmak için kimlik doğrulaması gerekiyor.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.cyrowall.change-mode">
+    <description>Change CyroWall protection mode</description>
+    <description xml:lang="tr">CyroWall koruma modunu değiştir</description>
+    <message>Authentication is required to change CyroWall mode (OFF / OBSERVE / ALERT_ONLY / SUSPEND).</message>
+    <message xml:lang="tr">CyroWall çalışma modunu (OFF / OBSERVE / ALERT_ONLY / SUSPEND) değiştirmek için kimlik doğrulaması gerekiyor.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.cyrowall.resume-process">
+    <description>Resume a CyroWall-suspended process</description>
+    <description xml:lang="tr">CyroWall tarafından askıya alınan süreci devam ettir</description>
+    <message>Authentication is required to send verified SIGCONT to a CyroWall-suspended process.</message>
+    <message xml:lang="tr">CyroWall tarafından askıya alınan bir sürece doğrulanmış SIGCONT göndermek için kimlik doğrulaması gerekiyor.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.cyrowall.manage-allowlist">
+    <description>Modify CyroWall verified process allowlist</description>
+    <description xml:lang="tr">CyroWall doğrulanmış süreç izin listesini (allowlist) değiştir</description>
+    <message>Authentication is required to add or remove a CyroWall allowlist entry.</message>
+    <message xml:lang="tr">CyroWall izin listesine (allowlist) kural eklemek veya çıkarmak için kimlik doğrulaması gerekiyor.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.cyrowall.review-incident">
+    <description>Record an audited incident review or false-positive decision</description>
+    <description xml:lang="tr">Denetimli olay incelemesi veya yanlış pozitif kararı kaydet</description>
+    <message>Authentication is required to record an audited incident review in the CyroWall journal.</message>
+    <message xml:lang="tr">CyroWall olay günlüğüne denetimli inceleme veya yanlış pozitif kararı kaydetmek için kimlik doğrulaması gerekiyor.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.cyrowall.view-sensitive">
+    <description>View unredacted root-only incident details</description>
+    <description xml:lang="tr">Redaksiyonsuz root-only olay ayrıntılarını görüntüle</description>
+    <message>Administrator authentication is required to view sensitive full paths in a CyroWall incident record (access is audited).</message>
+    <message xml:lang="tr">CyroWall olay kaydındaki hassas tam yolları görüntülemek için yönetici doğrulaması gerekiyor (erişim denetim kaydına yazılır).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

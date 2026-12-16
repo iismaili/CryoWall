@@ -23,8 +23,8 @@ Faz 08'de opsiyonel çekirdek telemetrisi (`sched_process_exec`, `sched_process_
 **`libbpf CO-RE` (`libbpf-rs` + minimal C `.bpf.c`, `poc_ebpf_core.bpf.c` şablonu)** seçilmesi önerilir.
 
 ### Gerekçe
-- KORU'nun birincil hedefi **Fedora Workstation RPM paketlemesi** (Faz 13) ve **minimal, denetlenebilir tedarik zinciri**dir (`SR-SC-01`). Stable Rust + Fedora'nın resmi `clang`/`bpftool`/`libbpf-devel` paketleriyle tekrarlanabilir (reproducible) derleme `libbpf CO-RE` ile doğrudan mümkündür.
-- KORU'nun eBPF programı bilerek çok dar ve salt telemetri amaçlıdır (`poc_ebpf_core.bpf.c`: ~70 satır, sıfır karmaşık ayrıştırıcı). Bu dar yüzeyde `libbpf` CO-RE'nin çekirdek uyumluluğu ve Fedora paketleme basitliği, `Aya`'nın saf-Rust avantajından ağır basar.
+- CyroWall'un birincil hedefi **Fedora Workstation RPM paketlemesi** (Faz 13) ve **minimal, denetlenebilir tedarik zinciri**dir (`SR-SC-01`). Stable Rust + Fedora'nın resmi `clang`/`bpftool`/`libbpf-devel` paketleriyle tekrarlanabilir (reproducible) derleme `libbpf CO-RE` ile doğrudan mümkündür.
+- CyroWall'un eBPF programı bilerek çok dar ve salt telemetri amaçlıdır (`poc_ebpf_core.bpf.c`: ~70 satır, sıfır karmaşık ayrıştırıcı). Bu dar yüzeyde `libbpf` CO-RE'nin çekirdek uyumluluğu ve Fedora paketleme basitliği, `Aya`'nın saf-Rust avantajından ağır basar.
 
 ## Elenen Alternatif
 - **`Aya`:** Saf Rust tutarlılığı çekici olsa da `bpf-linker`/nightly derleme gereksinimi Fedora offline RPM paketlemesi ve kararlı CI (`Faz 03/13`) açısından ek bakım maliyeti getirdiği için elenmesi önerilir. *(Not: Tek kullanımlık Fedora VM üzerinde `poc_ebpf_core.bpf.c` yükleme testi tamamlandığında bu ön karar kesinleştirilecektir.)*

@@ -1,8 +1,8 @@
-# KORU — Kanıta Dayalı Kaynak Atfı Modeli (`ATTRIBUTION_MODEL`)
+# CyroWall — Kanıta Dayalı Kaynak Atfı Modeli (`ATTRIBUTION_MODEL`)
 
 **Faz:** 06 — Davranış analizi ve risk motoru  
 **Durum:** Uygulandı ve sentetik testlerle doğrulandı (Faz 07 geçişi için kullanıcı onayı bekliyor)  
-**İlgili kod:** `crates/koru-core/src/attribution/mod.rs` · `crates/koru-platform/src/attribution.rs` · `crates/koru-core/tests/attribution_tests.rs`  
+**İlgili kod:** `crates/cyrowall-core/src/attribution/mod.rs` · `crates/cyrowall-platform/src/attribution.rs` · `crates/cyrowall-core/tests/attribution_tests.rs`  
 **İlgili karar:** [ADR-011](./adr/ADR-011-kaynak-atfi-kanit-modeli-ve-guven-duzeyleri.md) · **Gereksinimler:** `SR-ATTR-01..04`, `SR-ID-01..03`, `DH-04`
 
 ---
@@ -13,7 +13,7 @@ Kaynak atfı modülü (`SourceAttributionEngine`) risk skorlama motorundan **ayr
 
 - Sıcak yol yalnızca hafif olay-anı kimliğini (`ProcessIdentity`) sabit boyutlu `BoundedRingQueue<AttributionRequest>` (varsayılan `256`, tavan `2.048`) kuyruğuna ekler; kuyruk dolarsa açık `requests_dropped_overflow` sayacı artar.
 - Ağır işlemler (boyut sınırlı yürütülebilir SHA-256, `/proc` üst süreç zinciri yürüyüşü, zaman aşımlı RPM paket sahipliği sorgusu) kuyruktan sınırlı partiler halinde çözülür.
-- **Kesin adli kanıt iddiası yoktur:** Çıktı her zaman yapılandırılmış kanıt listesi (`Vec<AttributionEvidence>`) + açık güven düzeyi (`HIGH`/`MEDIUM`/`LOW`/`UNKNOWN`) taşır. Kanıt yetersiz veya çelişkiliyse KORU tahmin yürütmez, **`UNKNOWN`** döndürür (`README.md` §4 #16).
+- **Kesin adli kanıt iddiası yoktur:** Çıktı her zaman yapılandırılmış kanıt listesi (`Vec<AttributionEvidence>`) + açık güven düzeyi (`HIGH`/`MEDIUM`/`LOW`/`UNKNOWN`) taşır. Kanıt yetersiz veya çelişkiliyse CyroWall tahmin yürütmez, **`UNKNOWN`** döndürür (`README.md` §4 #16).
 
 ---
 
@@ -40,7 +40,7 @@ Kaynak atfı modülü (`SourceAttributionEngine`) risk skorlama motorundan **ayr
 | **`HIGH`** | Olay-anı `pidfd_verified = true` + eşleşen `start_time_ticks`/`uid` + disk üzerinde sağlam `exe` + `Host` namespace + oturum/cgroup bağlamı + `LD_PRELOAD` yok + (yorumlayıcıysa tam üst zincir) | Politika ve kritik riskle uyumlu |
 | **`MEDIUM`** | Doğrulanmış `start_time_ticks`/`uid` + sağlam `exe`, ancak ikincil bağlam kısmi (`pidfd` yok, `Flatpak`/`Container`/`NestedPidNamespace`, `LD_PRELOAD` var veya üst zincir eksik) | `Host`/desteklenen sınırda politikaya tabi |
 | **`LOW`** | Silinmiş binary (`(deleted)`), `memfd_create` yürütmesi veya `/proc/<pid>/exe` çözümlenemedi | **Kesinlikle yasak** (`ALERT_ONLY`, `README.md` §4 #3) |
-| **`UNKNOWN`** | Eksik `start_time_ticks`, süreç çıkmış/okunamıyor, **PID reuse (`start_time_ticks` uyuşmazlığı)**, UID çelişkisi veya `Unresolved` namespace | **Kesinlikle yasak** (`ALERT_ONLY`); KORU tahmin yürütmez |
+| **`UNKNOWN`** | Eksik `start_time_ticks`, süreç çıkmış/okunamıyor, **PID reuse (`start_time_ticks` uyuşmazlığı)**, UID çelişkisi veya `Unresolved` namespace | **Kesinlikle yasak** (`ALERT_ONLY`); CyroWall tahmin yürütmez |
 
 ---
 
