@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "sequence_id": 99,
+  "monotonic_ns": 2000000000,
+  "wall_time_ms": 1765000001000,
+  "source": "synthetic_test",
+  "kind": "canary_touched",
+  "redacted_root": "<root:PersonalVault>",
+  "pid": 31337,
+  "uid": 1000,
+  "sanitized_comm": "spoofed_backup_tool",
+  "confidence": "low",
+  "is_canary": true,
+  "canary_id": null,
+  "dropped_before": 0
+}

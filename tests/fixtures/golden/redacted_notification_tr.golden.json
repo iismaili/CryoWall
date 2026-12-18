@@ -1,0 +1,21 @@
+{
+  "app_name": "CyroWall",
+  "replaces_id": 0,
+  "app_icon": "security-high",
+  "summary": "[KRİTİK] CyroWall: Süreç askıya alındı (evil&lt;b&gt;_proc)",
+  "body": "Süreç: evil&lt;b&gt;_proc | Risk: CRITICAL | Güven: yüksek\nAlan: PersonalVault (14 dosya)\nNedenler: canary_touched\nİncele: cyrowallctl incident show inc-golden-001\nGüvenli devam: cyrowallctl resume inc-golden-001 --confirm\nYanlış pozitif: cyrowallctl false-positive inc-golden-001",
+  "urgency": "critical",
+  "category": "security.alert",
+  "resident": true,
+  "expire_timeout_ms": 0,
+  "actions": [
+    {
+      "id": "inspect",
+      "label": "Olayı İncele"
+    },
+    {
+      "id": "resume",
+      "label": "Güvenli Devam Rehberi"
+    }
+  ]
+}

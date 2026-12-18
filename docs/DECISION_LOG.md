@@ -17,3 +17,5 @@
 | [ADR-011](./adr/ADR-011-kaynak-atfi-kanit-modeli-ve-guven-duzeyleri.md) | Kaynak atfı kanıt modeli ve güven düzeyleri | Önerildi (Faz 06 doğrulandı) |
 | [ADR-012](./adr/ADR-012-ebpf-telemetri-kapsami-hacim-filtreleri-ve-ek-baglam.md) | eBPF telemetri kapsamı, hacim filtreleri ve ek bağlam | Önerildi (Faz 08 doğrulandı; VM verifier koşusu bekliyor) |
 | [ADR-013](./adr/ADR-013-cli-ve-dbus-bildirim-ux-paneli-karari.md) | MVP kullanıcı deneyimi: CLI + freedesktop D-Bus bildirimleri (GUI/web paneli yok) | Önerildi (Faz 10 uygulandı; kullanıcı onayı bekliyor) |
+| [ADR-014](./adr/ADR-014-yerel-llm-aciklayici-mimarisi-ve-gereklilik-degerlendirmesi.md) | İsteğe bağlı yerel LLM açıklayıcı mimarisi ve gereklilik değerlendirmesi | Önerildi (Faz 11 uygulandı; deterministik şablon varsayılan, VM GGUF & kullanıcı testi `VM-Pending`/`UX-Pending`) |
+| [ADR-015](./adr/ADR-015-fedora-rpm-paketleme-imzalama-ve-selinux-stratejisi.md) | Fedora RPM paketleme, GPG imzalama, SELinux modülü, SBOM ve veri koruyan kaldırma stratejisi | Önerildi (Faz 13 uygulandı; çevrimdışı RPM, `.pp`, CycloneDX SBOM ve doğrulayıcı geçti; temiz VM `dnf`/`Enforcing`/`rpmlint` `VM-Pending`) |

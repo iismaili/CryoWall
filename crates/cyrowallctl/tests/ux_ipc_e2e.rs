@@ -52,6 +52,7 @@ fn seed_sandbox_env() -> (TempDir, PathBuf, PathBuf, PathBuf, PathBuf) {
     fs::create_dir_all(&docs_dir).expect("mkdir docs");
     fs::create_dir_all(&pics_dir).expect("mkdir pics");
     fs::create_dir_all(&inc_dir).expect("mkdir inc");
+    fs::set_permissions(&inc_dir, fs::Permissions::from_mode(0o700)).expect("chmod inc");
 
     let cfg_path = dir.path().join("cyrowall.toml");
     let uid = current_effective_uid();
@@ -75,6 +76,7 @@ incident_dir = "{}"
         inc_dir.display()
     );
     fs::write(&cfg_path, toml).expect("write config");
+    fs::set_permissions(&cfg_path, fs::Permissions::from_mode(0o600)).expect("chmod cfg");
 
     let journal_path = inc_dir.join(JOURNAL_FILENAME);
     let mut journal = IncidentJournal::open_file(journal_path.clone(), 5 * 1024 * 1024).unwrap();

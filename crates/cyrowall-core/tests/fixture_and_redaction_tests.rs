@@ -4,11 +4,14 @@ use std::fs;
 use std::path::PathBuf;
 
 use cyrowall_core::{
-    ErrorCode, OperationMode, RedactedAuditRecord, SandboxRoot, parse_and_migrate_config,
+    CompressedIncidentDigest, ErrorCode, IncidentJournal, IncidentJournalEvent, Locale,
+    OperationMode, PersistedProcessIdentity, RedactedAuditRecord, RiskLevel, SandboxRoot,
+    format_notification, parse_and_migrate_config,
 };
 use cyrowall_events::{
-    AttributionConfidence, EventEnvelope, IpcFrame, REDACTED_SECRET_PLACEHOLDER,
-    RedactedIncidentSummary, redact_cmdline_summary,
+    AttributionConfidence, EventEnvelope, IpcFrame, NotificationKindWire, NotificationUrgencyWire,
+    REDACTED_SECRET_PLACEHOLDER, RedactedIncidentSummary, RedactedNotificationEvent,
+    redact_cmdline_summary,
 };
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -105,4 +108,129 @@ fn sandbox_guard_isolates_synthetic_files() {
         .expect("safe synthetic path");
     fs::write(&target, b"synthetic-only-payload").expect("write inside sandbox");
     assert!(target.exists());
+}
+
+fn assert_matches_golden(rel_path: &str, actual: &str) {
+    let path = fixture_path(rel_path);
+    if std::env::var("CYROWALL_WRITE_GOLDEN").as_deref() == Ok("1") {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).expect("create golden dir");
+        }
+        fs::write(&path, format!("{actual}\n")).expect("write golden");
+    }
+    let expected =
+        fs::read_to_string(&path).unwrap_or_else(|e| panic!("read golden {}: {e}", path.display()));
+    assert_eq!(
+        actual.trim(),
+        expected.trim(),
+        "golden mismatch: {rel_path}"
+    );
+}
+
+#[test]
+fn phase12_golden_snapshot_files_match_all_redacted_surfaces_and_isolate_root_paths() {
+    let ev_bytes =
+        fs::read(fixture_path("malicious_redaction_event.json")).expect("read malicious fixture");
+    let env = EventEnvelope::from_json_bytes(&ev_bytes).expect("valid schema");
+
+    // 1. RedactedAuditRecord golden check
+    let audit = RedactedAuditRecord::from_envelope(&env);
+    let audit_pretty = serde_json::to_string_pretty(&audit).expect("serialize audit");
+    assert_matches_golden("golden/redacted_audit_record.golden.json", &audit_pretty);
+
+    // 2. IncidentJournal (root-only WAL) vs RedactedIncidentView vs LLM CompressedIncidentDigest
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let jdir = tmp.path().join("incidents");
+    let mut journal = IncidentJournal::open_in_dir(&jdir, 10).expect("open journal");
+    journal
+        .append(
+            "inc-golden-001".to_owned(),
+            1_765_000_005_000,
+            5_000_000,
+            IncidentJournalEvent::SuspendIntent {
+                target: PersistedProcessIdentity {
+                    pid: 4242,
+                    uid: 1000,
+                    gid: 1000,
+                    start_time_ticks: 987_654,
+                    untrusted_comm: "evil\x1b[31m_proc".to_owned(),
+                    exe_path_root_only: Some(PathBuf::from("/home/alice/bin/evil_bin")),
+                    exe_deleted: false,
+                    exe_memfd: false,
+                    exe_sha256: Some("a".repeat(64)),
+                    cgroup_path: Some("0::/user.slice/user-1000.slice/session-1.scope".to_owned()),
+                    systemd_unit: Some("session-1.scope".to_owned()),
+                },
+                cyrowall_action: "SIGSTOP".to_owned(),
+                risk_score: 94,
+                risk_level: RiskLevel::Critical,
+                confidence: AttributionConfidence::High,
+                protected_root_label: "PersonalVault".to_owned(),
+                affected_file_count: 14,
+                evidence: Vec::new(),
+                sample_paths_root_only: vec![
+                    "/home/alice/PersonalVault/tax_return_2026_SENSITIVE.pdf".to_owned(),
+                ],
+                attribution_root_only: None,
+                lineage_context: Vec::new(),
+                pre_existing_stop_detected: false,
+                fan_out_active_peers: 0,
+            },
+        )
+        .expect("append suspend intent");
+
+    // Root-only WAL retains root-only path metadata (and never stores file contents)
+    let raw_wal = fs::read_to_string(journal.path()).expect("read raw wal");
+    assert!(raw_wal.contains("/home/alice/PersonalVault/tax_return_2026_SENSITIVE.pdf"));
+    assert!(raw_wal.contains("/home/alice/bin/evil_bin"));
+
+    let state = journal.load_verified().expect("load verified");
+    let inc = state.incidents.get("inc-golden-001").expect("incident");
+
+    // RedactedIncidentView golden check (ZERO full paths, ZERO filenames, ZERO ANSI)
+    let view = inc.to_redacted_view();
+    let view_pretty = serde_json::to_string_pretty(&view).expect("serialize view");
+    assert_matches_golden("golden/redacted_incident_view.golden.json", &view_pretty);
+    for forbidden in [
+        "/home/alice",
+        "tax_return_2026_SENSITIVE.pdf",
+        "\x1b[",
+        "supersecret",
+    ] {
+        assert!(
+            !view_pretty.contains(forbidden),
+            "leaked {forbidden} in view"
+        );
+    }
+
+    // LLM CompressedIncidentDigest golden check (ZERO full paths / secrets)
+    let digest = CompressedIncidentDigest::from_redacted_view(&view);
+    let digest_pretty = serde_json::to_string_pretty(&digest).expect("serialize digest");
+    assert_matches_golden("golden/llm_compressed_digest.golden.json", &digest_pretty);
+    assert!(!digest_pretty.contains("/home/alice"));
+    assert!(!digest_pretty.contains("tax_return_2026_SENSITIVE.pdf"));
+
+    // Freedesktop notification (TR) golden check (markup escaped, redacted)
+    let notif_event = RedactedNotificationEvent {
+        seq: 1,
+        wall_time_ms: 1_765_000_005_000,
+        kind: NotificationKindWire::ProcessSuspended,
+        urgency: NotificationUrgencyWire::Critical,
+        suppressible: false,
+        incident_id: Some("inc-golden-001".to_owned()),
+        process_comm_sanitized: "evil<b>_proc".to_owned(),
+        risk_level: "CRITICAL".to_owned(),
+        confidence: AttributionConfidence::High,
+        protected_root_label: "PersonalVault".to_owned(),
+        affected_file_count: 14,
+        reasons: vec!["canary_touched".to_owned()],
+        safe_actions: vec!["inspect".to_owned(), "resume".to_owned()],
+    };
+    let notif = format_notification(&notif_event, Locale::Tr);
+    let notif_pretty = serde_json::to_string_pretty(&notif).expect("serialize notif");
+    assert_matches_golden("golden/redacted_notification_tr.golden.json", &notif_pretty);
+    assert!(
+        !notif_pretty.contains("<b>"),
+        "HTML/Pango markup must be escaped"
+    );
 }

@@ -277,13 +277,25 @@ impl CanaryRegistryStore {
         self.dir.join(REGISTRY_TMP_FILE_NAME)
     }
 
-    /// Ensures the root-only metadata directory exists with `0700` permissions (refusing symlinks).
+    /// Ensures the root-only metadata directory exists with `0700` permissions (refusing symlinks
+    /// and world-writable directories, `SEC-P12-05`).
     fn ensure_secure_dir(&self) -> Result<(), CyroWallError> {
         if let Ok(meta) = fs::symlink_metadata(&self.dir) {
             if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
                 return Err(CyroWallError::CanaryLifecycleFailure(
                     "canary metadata_dir must be a real directory, not a symlink".to_owned(),
                 ));
+            }
+            let mode = meta.permissions().mode() & 0o7777;
+            if (mode & 0o002) != 0 {
+                return Err(CyroWallError::CanaryLifecycleFailure(format!(
+                    "canary metadata_dir '{}' is world-writable (mode {:04o}); refusing unsafe directory",
+                    self.dir.display(),
+                    mode
+                )));
+            }
+            if (mode & 0o077) != 0 {
+                let _ = fs::set_permissions(&self.dir, fs::Permissions::from_mode(0o700));
             }
             return Ok(());
         }

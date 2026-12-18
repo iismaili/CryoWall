@@ -955,6 +955,18 @@ impl IncidentJournal {
                 "incident journal path is not a regular file".to_owned(),
             ));
         }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = meta.permissions().mode() & 0o7777;
+            if (mode & 0o002) != 0 {
+                return Err(CyroWallError::IncidentJournalFailure(format!(
+                    "incident journal '{}' is world-writable (mode {:04o}); refusing untrusted state",
+                    journal_path.display(),
+                    mode
+                )));
+            }
+        }
         if meta.len() > MAX_JOURNAL_BYTES_CAP as u64 {
             return Err(CyroWallError::IncidentJournalFailure(format!(
                 "incident journal file size {} exceeds hard cap {MAX_JOURNAL_BYTES_CAP}",
@@ -1188,6 +1200,21 @@ fn ensure_safe_dir(dir: &Path) -> Result<(), CyroWallError> {
                 "incident path {} is not a directory",
                 dir.display()
             )));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = meta.permissions().mode() & 0o7777;
+            if (mode & 0o002) != 0 {
+                return Err(CyroWallError::IncidentJournalFailure(format!(
+                    "incident dir {} is world-writable (mode {:04o}); refusing unsafe storage",
+                    dir.display(),
+                    mode
+                )));
+            }
+            if (mode & 0o077) != 0 {
+                let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+            }
         }
         Ok(())
     } else {

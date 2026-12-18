@@ -1,0 +1,73 @@
+# CyroWall Privileged System Daemon — Least-Privilege systemd Unit (ADR-003, Faz 12/13 Hardened)
+[Unit]
+Description=CyroWall Local Ransomware Early-Response Daemon
+Documentation=https://github.com/cyrowall/cyrowall
+After=local-fs.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=notify
+ExecStart=/usr/libexec/cyrowalld --daemon --config /etc/cyrowall/cyrowall.toml
+Restart=on-failure
+RestartSec=2s
+WatchdogSec=30s
+TimeoutStopSec=10s
+
+# Least privilege: only what fanotify + pidfd signal + handle resolution + optional eBPF/Btrfs require.
+# - CAP_SYS_ADMIN: FAN_MARK_FILESYSTEM / FAN_REPORT_PIDFD / optional Btrfs RO snapshot
+# - CAP_KILL: verified pidfd_send_signal(SIGSTOP/SIGCONT) across UIDs
+# - CAP_DAC_READ_SEARCH: open_by_handle_at(2) and /proc/<pid>/exe attribution
+# - CAP_BPF CAP_PERFMON: optional CO-RE eBPF telemetry only (drop via 10-no-ebpf.conf when unused)
+# SELinux, Secure Boot, and kernel lockdown are NEVER disabled.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_KILL CAP_DAC_READ_SEARCH CAP_BPF CAP_PERFMON
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+# Filesystem & OS hardening
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/cyrowall /var/log/cyrowall /run/cyrowall /etc/cyrowall
+RuntimeDirectory=cyrowall
+RuntimeDirectoryMode=0755
+StateDirectory=cyrowall
+StateDirectoryMode=0700
+LogsDirectory=cyrowall
+LogsDirectoryMode=0700
+ConfigurationDirectory=cyrowall
+ConfigurationDirectoryMode=0700
+
+# Network & kernel isolation (zero inbound/outbound network by default; AF_UNIX only)
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=no
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @signal @file-system bpf fanotify_init fanotify_mark open_by_handle_at pidfd_open pidfd_send_signal
+UMask=0077
+
+# Resource limits (protect desktop responsiveness without starving detection; Faz 13 benchmarked)
+# Nice=0 avoids requiring CAP_SYS_NICE while preventing detection starvation under desktop load.
+MemoryHigh=40M
+MemoryMax=64M
+CPUWeight=80
+CPUQuota=25%
+IOWeight=50
+Nice=0
+TasksMax=32
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

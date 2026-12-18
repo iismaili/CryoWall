@@ -1,0 +1,4 @@
+# CyroWall systemd preset (Fedora packaging guidelines & explicit user opt-in)
+# CyroWall does not activate system monitoring until the administrator explicitly
+# enables the service and selects protected directories (`README.md` §4 #1, #4).
+disable cyrowalld.service

@@ -1,0 +1,122 @@
+# CyroWall Fedora SELinux Type Enforcement Policy (Faz 13)
+#
+# Invariants:
+# - SELinux is NEVER disabled or placed into Permissive mode (`README.md` §4).
+# - Zero TCP/UDP network socket permissions are granted to `cyrowalld_t` (AF_UNIX only).
+# - Optional eBPF permissions are gated behind `cyrowall_enable_ebpf` (default: false).
+# - Build:
+#     checkmodule -M -m -o cyrowall.mod cyrowall.te
+#     semodule_package -o cyrowall.pp -m cyrowall.mod -f cyrowall.fc
+
+module cyrowall 1.0.0;
+
+require {
+    role system_r;
+    type init_t;
+    type bin_t;
+    type etc_t;
+    type var_lib_t;
+    type var_log_t;
+    type var_run_t;
+    type fs_t;
+    type tmpfs_t;
+    type proc_t;
+    type user_home_dir_t;
+    type user_home_t;
+    type unconfined_t;
+    type policykit_t;
+    type policykit_auth_t;
+
+    class process { transition sigchld sigstop signal getattr getsched setsched };
+    class fd { use };
+    class capability { sys_admin kill dac_read_search };
+    class capability2 { bpf perfmon };
+    class bpf { map_create map_read map_write prog_load prog_run };
+    class filesystem { getattr watch };
+    class dir { getattr open read search write add_name remove_name create setattr rmdir watch };
+    class file { getattr open read write create unlink rename setattr append ioctl lock execute execute_no_trans entrypoint map watch };
+    class lnk_file { getattr read };
+    class sock_file { create unlink getattr setattr write };
+    class unix_stream_socket { create bind listen accept connect connectto read write getattr getopt setopt shutdown };
+    class unix_dgram_socket { create connect sendto write getattr setopt };
+}
+
+# Dedicated least-privilege CyroWall types
+type cyrowalld_t;
+type cyrowalld_exec_t;
+type cyrowall_etc_t;
+type cyrowall_var_lib_t;
+type cyrowall_log_t;
+type cyrowall_var_run_t;
+type cyrowall_snapshot_t;
+
+role system_r types cyrowalld_t;
+
+# Optional eBPF telemetry boolean (disabled by default; enable with `setsebool -P cyrowall_enable_ebpf on`)
+bool cyrowall_enable_ebpf false;
+
+# systemd (init_t) -> cyrowalld_t domain transition & sd_notify datagram socket
+allow init_t cyrowalld_exec_t:file { getattr open read execute };
+allow init_t cyrowalld_t:process transition;
+type_transition init_t cyrowalld_exec_t:process cyrowalld_t;
+
+allow cyrowalld_t cyrowalld_exec_t:file { entrypoint getattr open read execute map };
+allow cyrowalld_t init_t:fd use;
+allow cyrowalld_t init_t:unix_dgram_socket sendto;
+allow cyrowalld_t self:process { getattr getsched setsched signal };
+allow cyrowalld_t self:unix_stream_socket { create bind listen accept read write getattr getopt setopt shutdown };
+allow cyrowalld_t self:unix_dgram_socket { create connect sendto write getattr setopt };
+
+# Minimal Linux capabilities required by fanotify + pidfd signal + file handle resolution
+allow cyrowalld_t self:capability { sys_admin kill dac_read_search };
+
+# CyroWall-owned config (/etc/cyrowall), state (/var/lib/cyrowall), logs (/var/log/cyrowall),
+# runtime socket (/run/cyrowall), and isolated Btrfs snapshot root (/.cyrowall-snapshots)
+allow cyrowalld_t cyrowall_etc_t:dir { getattr open read search write add_name remove_name setattr };
+allow cyrowalld_t cyrowall_etc_t:file { getattr open read write create unlink rename setattr };
+
+allow cyrowalld_t cyrowall_var_lib_t:dir { getattr open read search write add_name remove_name create setattr rmdir };
+allow cyrowalld_t cyrowall_var_lib_t:file { getattr open read write create unlink rename setattr append lock };
+
+allow cyrowalld_t cyrowall_log_t:dir { getattr open read search write add_name remove_name create setattr };
+allow cyrowalld_t cyrowall_log_t:file { getattr open read write create unlink rename setattr append };
+
+allow cyrowalld_t cyrowall_var_run_t:dir { getattr open read search write add_name remove_name setattr };
+allow cyrowalld_t cyrowall_var_run_t:sock_file { create unlink getattr setattr write };
+type_transition cyrowalld_t var_run_t:dir cyrowall_var_run_t;
+type_transition cyrowalld_t var_run_t:sock_file cyrowall_var_run_t;
+
+allow cyrowalld_t cyrowall_snapshot_t:dir { getattr open read search write add_name remove_name create setattr rmdir };
+allow cyrowalld_t cyrowall_snapshot_t:file { getattr open read write create unlink rename setattr ioctl };
+
+# Read-only fanotify observation on filesystem and user-selected home roots
+allow cyrowalld_t fs_t:filesystem { getattr watch };
+allow cyrowalld_t tmpfs_t:filesystem { getattr watch };
+allow cyrowalld_t user_home_dir_t:dir { getattr open read search watch };
+allow cyrowalld_t user_home_t:dir { getattr open read search watch };
+allow cyrowalld_t user_home_t:file { getattr open read watch };
+
+# Read-only /proc inspection and verified reversible SIGSTOP/SIGCONT against user processes
+allow cyrowalld_t proc_t:dir { getattr open read search };
+allow cyrowalld_t proc_t:file { getattr open read };
+allow cyrowalld_t proc_t:lnk_file { getattr read };
+allow cyrowalld_t unconfined_t:dir { getattr open read search };
+allow cyrowalld_t unconfined_t:file { getattr open read };
+allow cyrowalld_t unconfined_t:lnk_file { getattr read };
+allow cyrowalld_t unconfined_t:process { getattr sigstop signal };
+
+# Polkit authorization helper execution (`pkcheck`) and standard binaries (e.g., read-only `rpm`/`btrfs`)
+allow cyrowalld_t bin_t:file { getattr open read execute execute_no_trans map };
+allow cyrowalld_t policykit_t:unix_stream_socket connectto;
+allow cyrowalld_t policykit_auth_t:file { getattr open read execute execute_no_trans map };
+
+# Unprivileged desktop user-session clients (`cyrowallctl`, `cyrowall-agent`) connect via AF_UNIX only
+allow unconfined_t cyrowall_var_run_t:dir { getattr search };
+allow unconfined_t cyrowall_var_run_t:sock_file { getattr write };
+allow unconfined_t cyrowalld_t:unix_stream_socket connectto;
+
+# Optional eBPF telemetry (opt-in boolean only; defaults to false -> safe fanotify-only fallback)
+if (cyrowall_enable_ebpf) {
+    allow cyrowalld_t self:capability2 { bpf perfmon };
+    allow cyrowalld_t self:bpf { map_create map_read map_write prog_load prog_run };
+}

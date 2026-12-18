@@ -1,20 +1,22 @@
+# CyroWall Unprivileged User-Session Notification Agent (ADR-003, Faz 10/13 Hardened)
 [Unit]
 Description=CyroWall Unprivileged User-Session Notification Agent (ADR-003)
-Documentation=man:cyrowall-agent(1)
+Documentation=https://github.com/cyrowall/cyrowall
 PartOf=graphical-session.target
 After=graphical-session.target
+StartLimitBurst=10
+StartLimitIntervalSec=60s
 
 [Service]
 Type=simple
 ExecStart=/usr/bin/cyrowall-agent --socket /run/cyrowall/cyrowalld.sock
 Restart=always
 RestartSec=3s
-StartLimitBurst=10
-StartLimitIntervalSec=60s
 
 # Least privilege & resource bounds (`ADR-003`, `ADR-013`):
 # Agent holds zero capabilities, zero network sockets (AF_UNIX only for cyrowalld & session D-Bus),
 # and receives ONLY redacted notification summaries over the local Unix socket.
+# cyrowalld continues protecting files normally even when this agent is stopped or absent.
 NoNewPrivileges=yes
 PrivateNetwork=yes
 PrivateTmp=yes
@@ -40,9 +42,15 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources @mount @reboot @swap @module @raw-io @obsolete
 UMask=0077
+
+# Resource limits (lightweight desktop notification relay)
 MemoryHigh=16M
 MemoryMax=24M
+CPUWeight=50
 CPUQuota=10%
+IOWeight=30
+Nice=5
+TasksMax=16
 
 [Install]
 WantedBy=graphical-session.target

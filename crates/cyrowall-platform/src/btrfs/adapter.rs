@@ -9,6 +9,7 @@
 //! - Rejects symlinks and path traversal in source, destination, and delete paths.
 
 use std::fs;
+use std::io::Read;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -118,7 +119,10 @@ impl LinuxBtrfsSnapshotBackend {
         mut cmd: Command,
         timeout: Duration,
     ) -> Result<std::process::Output, SnapshotBackendError> {
-        cmd.stdin(Stdio::null())
+        cmd.env_clear()
+            .env("PATH", "/usr/bin:/usr/sbin:/bin:/sbin")
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
@@ -126,16 +130,45 @@ impl LinuxBtrfsSnapshotBackend {
             SnapshotBackendError::CommandFailed(format!("failed to spawn command: {e}"))
         })?;
 
-        let started = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(_status)) => {
-                    return child.wait_with_output().map_err(|e| {
-                        SnapshotBackendError::CommandFailed(format!(
-                            "failed collecting command output: {e}"
-                        ))
-                    });
+        // Drain stdout/stderr concurrently with hard byte caps so verbose btrfs output can
+        // never fill the OS pipe buffer and deadlock `try_wait()` (`SEC-P12-08`).
+        let stdout_handle = child.stdout.take().map(|mut stdout| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                while let Ok(n) = stdout.read(&mut chunk) {
+                    if n == 0 {
+                        break;
+                    }
+                    let rem = (64 * 1024usize).saturating_sub(buf.len());
+                    if rem > 0 {
+                        buf.extend_from_slice(&chunk[..n.min(rem)]);
+                    }
                 }
+                buf
+            })
+        });
+        let stderr_handle = child.stderr.take().map(|mut stderr| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 1024];
+                while let Ok(n) = stderr.read(&mut chunk) {
+                    if n == 0 {
+                        break;
+                    }
+                    let rem = 4096usize.saturating_sub(buf.len());
+                    if rem > 0 {
+                        buf.extend_from_slice(&chunk[..n.min(rem)]);
+                    }
+                }
+                buf
+            })
+        });
+
+        let started = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
                 Ok(None) => {
                     let elapsed = started.elapsed();
                     if elapsed >= timeout {
@@ -156,7 +189,19 @@ impl LinuxBtrfsSnapshotBackend {
                     )));
                 }
             }
-        }
+        };
+
+        let stdout = stdout_handle
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default();
+        let stderr = stderr_handle
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default();
+        Ok(std::process::Output {
+            status,
+            stdout,
+            stderr,
+        })
     }
 
     fn verify_ro_property(

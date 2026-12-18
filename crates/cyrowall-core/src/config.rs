@@ -8,6 +8,7 @@ use crate::attribution::AttributionConfig;
 use crate::detection::config::DetectionConfig;
 use crate::ebpf::EbpfTelemetryConfig;
 use crate::error::CyroWallError;
+use crate::explainer::LocalLlmConfig;
 use crate::response::config::ResponseConfig;
 use crate::snapshot::SnapshotConfig;
 
@@ -261,6 +262,8 @@ pub struct CyroWallConfig {
     #[serde(default)]
     pub snapshot: SnapshotConfig,
     #[serde(default)]
+    pub llm: LocalLlmConfig,
+    #[serde(default)]
     pub optional_features: OptionalFeaturesConfig,
 }
 
@@ -280,6 +283,7 @@ impl Default for CyroWallConfig {
             response: ResponseConfig::default(),
             ebpf: EbpfTelemetryConfig::default(),
             snapshot: SnapshotConfig::default(),
+            llm: LocalLlmConfig::default(),
             optional_features: OptionalFeaturesConfig::default(),
         }
     }
@@ -494,6 +498,8 @@ impl CyroWallConfig {
             self.optional_features.btrfs_snapshots,
             &self.protected_roots,
         )?;
+        self.llm
+            .validate(self.optional_features.local_llm_explainer)?;
 
         Ok(())
     }

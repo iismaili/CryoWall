@@ -1,0 +1,60 @@
+name: Hata Raporu (Kişisel Veri İçermeyen)
+description: CyroWall'da gözlenen teknik bir hatayı kişisel veri paylaşmadan bildirin.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Gizlilik ve Güvenlik Uyarısı (`PRIVACY.md` / `SECURITY.md`):**
+        - Olası bir **güvenlik açığını** buradan açmayın; [SECURITY.md](../../SECURITY.md) özel bildirim kanalını kullanın.
+        - **Asla** gerçek kullanıcı dosyaları, `/home/<kullanıcı>` tam yolları, ham komut satırları (`cmdline`), parola veya API anahtarları eklemeyin.
+        - Rapor için redakte araçları kullanın: `cyrowallctl export-report --kind bug_report` ve `sudo cyrowallctl diagnose`.
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Kişisel Veri ve Güvenlik Doğrulaması
+      options:
+        - label: Bu raporun bir güvenlik açığı olmadığını ve gerçek kullanıcı dosyası, tam `/home/` yolu veya ham komut satırı içermediğini onaylıyorum.
+          required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: CyroWall Sürümü ve Ortam
+      description: "`cyrowallctl --version`, Fedora sürümü, çekirdek (`uname -r`) ve SELinux modu (`getenforce`)"
+      placeholder: "cyrowall 0.1.0 / Fedora 45 / 7.3.8 / Enforcing"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Etkin Çalışma Modu
+      options:
+        - ALERT_ONLY (varsayılan)
+        - OBSERVE
+        - SUSPEND (açık onaylı)
+        - OFF
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Hata Açıklaması ve Yeniden Üretim Adımları
+      description: Yalnızca sentetik test dosyalarıyla minimal yeniden üretim adımlarını yazın.
+      placeholder: |
+        1. İzole geçici klasörde...
+        2. Beklenen davranış...
+        3. Gözlenen davranış...
+    validations:
+      required: true
+
+  - type: textarea
+    id: redacted_output
+    attributes:
+      label: Redakte Tanılama / Rapor Çıktısı (İsteğe Bağlı)
+      description: "`cyrowallctl export-report --kind bug_report` veya `sudo cyrowallctl diagnose` çıktısını paylaşmadan önce gözden geçirip buraya yapıştırın."
+      render: json

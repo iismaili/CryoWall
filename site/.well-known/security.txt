@@ -1,0 +1,5 @@
+Contact: https://github.com/cyrowall/cyrowall/security/advisories/new
+Expires: 2027-12-18T00:00:00Z
+Preferred-Languages: tr, en
+Canonical: https://cyrowall.org/.well-known/security.txt
+Policy: https://github.com/cyrowall/cyrowall/blob/main/SECURITY.md

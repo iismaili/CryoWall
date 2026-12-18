@@ -1,0 +1,8 @@
+# CyroWall SELinux File Contexts (Faz 13)
+# Applied automatically on RPM installation via `semodule -i` + `restorecon -RF`.
+/usr/libexec/cyrowalld             --  system_u:object_r:cyrowalld_exec_t:s0
+/etc/cyrowall(/.*)?                    system_u:object_r:cyrowall_etc_t:s0
+/var/lib/cyrowall(/.*)?                system_u:object_r:cyrowall_var_lib_t:s0
+/var/log/cyrowall(/.*)?                system_u:object_r:cyrowall_log_t:s0
+/run/cyrowall(/.*)?                    system_u:object_r:cyrowall_var_run_t:s0
+/\.cyrowall-snapshots(/.*)?            system_u:object_r:cyrowall_snapshot_t:s0

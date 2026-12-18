@@ -10,6 +10,7 @@ pub mod config;
 pub mod detection;
 pub mod ebpf;
 pub mod error;
+pub mod explainer;
 pub mod logging;
 pub mod response;
 pub mod sandbox;
@@ -70,6 +71,24 @@ pub use ebpf::{
     RawEbpfRecordV1, parse_raw_ebpf_record,
 };
 pub use error::{CyroWallError, ErrorCatalogEntry, ErrorCode, ErrorSeverity, error_catalog};
+pub use explainer::{
+    BoundedExplanationCache, CompressedEvidenceItem, CompressedIncidentDigest,
+    DEFAULT_LLM_CACHE_CAPACITY, DEFAULT_LLM_MAX_INPUT_TOKENS, DEFAULT_LLM_MAX_OUTPUT_TOKENS,
+    DEFAULT_LLM_MEMORY_MIB, DEFAULT_LLM_RATE_LIMIT_CALLS, DEFAULT_LLM_RATE_LIMIT_WINDOW_SECS,
+    DEFAULT_LLM_THREADS, DEFAULT_LLM_TIMEOUT_MS, DIGEST_SCHEMA_VERSION, DisabledLlmBackend,
+    ExplanationRateLimiter, ExplanationSource, ExplanationTokenMetrics, FallbackReason,
+    IncidentExplainerEngine, IncidentExplanation, LlmBackendError, LlmInferenceRequest,
+    LlmRawResponse, LocalLlmBackend, LocalLlmConfig, LocalLlmRuntimeKind,
+    MAX_DIGEST_ATTRIBUTION_FLAGS, MAX_DIGEST_EVIDENCE_BYTES, MAX_DIGEST_EVIDENCE_ITEMS,
+    MAX_DIGEST_IDENT_BYTES, MAX_LLM_CACHE_CAPACITY, MAX_LLM_INPUT_TOKENS_CAP, MAX_LLM_MEMORY_MIB,
+    MAX_LLM_OUTPUT_TOKENS_CAP, MAX_LLM_RATE_LIMIT_CALLS, MAX_LLM_RATE_LIMIT_WINDOW_SECS,
+    MAX_LLM_THREADS, MAX_LLM_TIMEOUT_MS, MIN_LLM_INPUT_TOKENS_FLOOR, MIN_LLM_MEMORY_MIB,
+    MIN_LLM_OUTPUT_TOKENS_FLOOR, MIN_LLM_RATE_LIMIT_WINDOW_SECS, MIN_LLM_THREADS,
+    MIN_LLM_TIMEOUT_MS, PolicyVerifiedAction, SanitizedLlmOutput, StructuredLlmPrompt,
+    advisory_banner, build_structured_prompt, compute_policy_verified_actions, estimate_tokens,
+    format_explanation_text, render_deterministic_explanation, sanitize_and_verify_llm_output,
+    scrub_llm_field, scrub_llm_label, validate_offline_local_path,
+};
 pub use logging::{RedactedAuditRecord, init_structured_logging};
 pub use response::{
     AllowlistEntry, DEFAULT_EVASION_POLL_INTERVAL_MS, DEFAULT_INCIDENT_DIR,

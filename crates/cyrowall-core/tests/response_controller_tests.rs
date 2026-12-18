@@ -22,7 +22,17 @@ use cyrowall_core::{
     parse_and_verify_journal_bytes,
 };
 use cyrowall_events::{AttributionConfidence, NamespaceIsolation, ProcessIdentity};
-use tempfile::tempdir;
+use tempfile::TempDir;
+
+fn tempdir() -> std::io::Result<TempDir> {
+    let dir = tempfile::tempdir()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(dir)
+}
 
 #[derive(Debug, Default)]
 struct MockOsState {

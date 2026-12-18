@@ -19,7 +19,8 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use cyrowall_core::{CyroWallError, ErrorCode};
@@ -153,7 +154,13 @@ impl PolkitAuthorizer for LinuxPolkitAuthorizer {
 
         let subject = format!("{},{},{}", peer.pid, start_ticks, peer.uid);
         let mut cmd = Command::new(&self.pkcheck_bin);
-        cmd.arg("--action-id")
+        cmd.env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .arg("--action-id")
             .arg(action_id)
             .arg("--process")
             .arg(&subject);
@@ -161,24 +168,74 @@ impl PolkitAuthorizer for LinuxPolkitAuthorizer {
             cmd.arg("--allow-user-interaction");
         }
 
-        match cmd.output() {
-            Ok(out) if out.status.success() => PolkitAuthDecision::Authorized,
-            Ok(out) => {
-                let code = out.status.code().unwrap_or(-1);
-                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-                let summary = if stderr.is_empty() {
-                    format!("polkit denied action '{action_id}' (exit={code})")
-                } else {
-                    format!("polkit denied action '{action_id}' (exit={code}): {stderr}")
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(err) => {
+                return PolkitAuthDecision::UnavailableFailClosed {
+                    reason: format!(
+                        "polkit verifier '{}' unavailable ({err}); failing closed per ADR-003",
+                        self.pkcheck_bin.display()
+                    ),
                 };
-                PolkitAuthDecision::Denied { reason: summary }
             }
-            Err(err) => PolkitAuthDecision::UnavailableFailClosed {
-                reason: format!(
-                    "polkit verifier '{}' unavailable ({err}); failing closed per ADR-003",
-                    self.pkcheck_bin.display()
-                ),
-            },
+        };
+
+        let stderr_handle = child.stderr.take().map(|stderr| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                let _ = stderr.take(1024).read_to_end(&mut buf);
+                buf
+            })
+        });
+
+        let timeout = if allow_interaction {
+            Duration::from_secs(30)
+        } else {
+            Duration::from_secs(5)
+        };
+        let started = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(st)) => break st,
+                Ok(None) => {
+                    if started.elapsed() >= timeout {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return PolkitAuthDecision::UnavailableFailClosed {
+                            reason: format!(
+                                "polkit verifier timed out after {}ms; failing closed per ADR-003",
+                                timeout.as_millis()
+                            ),
+                        };
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(err) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return PolkitAuthDecision::UnavailableFailClosed {
+                        reason: format!(
+                            "polkit verifier poll failed ({err}); failing closed per ADR-003"
+                        ),
+                    };
+                }
+            }
+        };
+
+        if status.success() {
+            PolkitAuthDecision::Authorized
+        } else {
+            let code = status.code().unwrap_or(-1);
+            let stderr_bytes = stderr_handle
+                .and_then(|h| h.join().ok())
+                .unwrap_or_default();
+            let stderr = String::from_utf8_lossy(&stderr_bytes).trim().to_owned();
+            let summary = if stderr.is_empty() {
+                format!("polkit denied action '{action_id}' (exit={code})")
+            } else {
+                format!("polkit denied action '{action_id}' (exit={code}): {stderr}")
+            };
+            PolkitAuthDecision::Denied { reason: summary }
         }
     }
 }

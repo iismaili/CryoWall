@@ -26,7 +26,7 @@ pub const DEFAULT_CRITICAL_DEDUP_SECS: u64 = 5;
 pub const DEFAULT_MAX_NOTIFICATIONS_PER_MINUTE: u32 = 6;
 
 /// Supported user-facing UI/CLI languages (`Faz 10`).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Locale {
     #[default]

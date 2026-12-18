@@ -10,6 +10,8 @@
 mod ipc_handler;
 
 use std::fs;
+use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::thread;
@@ -21,8 +23,9 @@ use cyrowall_core::{
     parse_and_migrate_config,
 };
 use cyrowall_platform::{
-    LinuxPolkitAuthorizer, LocalIpcServer, PolkitAuthorizer, SocketAccessPolicy,
-    StaticPolkitAuthorizer, probe_platform_capabilities,
+    LinuxPolkitAuthorizer, LocalIpcServer, PolkitAuthorizer, SdNotifyClient, SocketAccessPolicy,
+    StaticPolkitAuthorizer, install_shutdown_signal_handlers, probe_platform_capabilities,
+    shutdown_requested,
 };
 
 use crate::ipc_handler::{DaemonIpcHandler, DaemonStatusMetrics, resolve_socket_owner_check};
@@ -75,16 +78,52 @@ struct Cli {
     #[arg(long, value_enum, default_value_t = SandboxPolkitMode::Live)]
     polkit_mode: SandboxPolkitMode,
 
+    /// Run as a continuous systemd-managed daemon (`Type=notify`, `WatchdogSec`, graceful `SIGTERM`/`SIGINT`).
+    #[arg(long)]
+    daemon: bool,
+
     /// Indicate the daemon was restarted after a previous crash/upgrade so CLI/UI surfaces
     /// restart recovery status (`ADR-007`).
     #[arg(long)]
     restarted: bool,
 }
 
+/// Hard upper size cap for TOML configuration files (`SR-DOS-01`, `SEC-P12-06`).
+const MAX_CONFIG_FILE_BYTES: u64 = 256 * 1024;
+
 fn load_config(path: Option<&PathBuf>) -> Result<CyroWallConfig, CyroWallError> {
     match path {
         Some(cfg_path) => {
-            let raw = fs::read_to_string(cfg_path)?;
+            let meta = fs::symlink_metadata(cfg_path)?;
+            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                return Err(CyroWallError::ConfigSafetyViolation(format!(
+                    "config path '{}' must be a real regular file (symlinks forbidden)",
+                    cfg_path.display()
+                )));
+            }
+            let mode = meta.permissions().mode() & 0o7777;
+            if (mode & 0o002) != 0 {
+                return Err(CyroWallError::ConfigSafetyViolation(format!(
+                    "config file '{}' is world-writable (mode {:04o}); refusing untrusted config",
+                    cfg_path.display(),
+                    mode
+                )));
+            }
+            if meta.len() > MAX_CONFIG_FILE_BYTES {
+                return Err(CyroWallError::ConfigSafetyViolation(format!(
+                    "config file size {} exceeds safety cap {MAX_CONFIG_FILE_BYTES} bytes",
+                    meta.len()
+                )));
+            }
+            let file = fs::File::open(cfg_path)?;
+            let mut raw = String::new();
+            file.take(MAX_CONFIG_FILE_BYTES + 1)
+                .read_to_string(&mut raw)?;
+            if raw.len() as u64 > MAX_CONFIG_FILE_BYTES {
+                return Err(CyroWallError::ConfigSafetyViolation(format!(
+                    "config file exceeds safety cap {MAX_CONFIG_FILE_BYTES} bytes"
+                )));
+            }
             let (cfg, report) = parse_and_migrate_config(&raw)?;
             if report.migrated {
                 tracing::warn!(
@@ -498,15 +537,37 @@ fn run_ipc_serve(
     config: CyroWallConfig,
     config_path: Option<PathBuf>,
     socket_path: PathBuf,
-    serve_ms: u64,
+    serve_ms: Option<u64>,
     allow_unprivileged_sandbox: bool,
     polkit_mode: SandboxPolkitMode,
     restarted: bool,
 ) -> Result<(), CyroWallError> {
+    install_shutdown_signal_handlers();
+
     let journal = IncidentJournal::open_in_dir(
         &config.response.incident_dir,
         config.retention.incident_max_mib,
     )?;
+
+    // Check for orphaned / open suspended incidents from prior daemon lifecycle (`ADR-007`, Faz 13).
+    let (startup_open_suspended, journal_corrupt) = match journal.load_verified() {
+        Ok(state) => (state.open_suspended_incidents().len(), false),
+        Err(err) => {
+            tracing::error!(
+                error = %err,
+                "cyrowalld_startup_journal_integrity_degraded"
+            );
+            (0, true)
+        }
+    };
+
+    if startup_open_suspended > 0 {
+        tracing::warn!(
+            open_suspended_count = startup_open_suspended,
+            "cyrowalld_startup_open_suspended_incidents_detected"
+        );
+    }
+
     let authorizer = build_authorizer(polkit_mode, allow_unprivileged_sandbox)?;
     let expected_owner = resolve_socket_owner_check(&socket_path, allow_unprivileged_sandbox);
     let access_policy = if allow_unprivileged_sandbox {
@@ -515,29 +576,61 @@ fn run_ipc_serve(
         SocketAccessPolicy::LocalUsersWithPeerCred
     };
     let mut server = LocalIpcServer::bind(socket_path, access_policy, expected_owner, authorizer)?;
+    let mode_label = format!("{:?}", config.mode);
+    let roots_count = config.protected_roots.len();
     let mut handler = DaemonIpcHandler::new(
         config,
         config_path,
         journal,
         DaemonStatusMetrics {
-            restart_recovery_pending: restarted,
+            restart_recovery_pending: restarted || startup_open_suspended > 0 || journal_corrupt,
             ..DaemonStatusMetrics::default()
         },
     );
 
-    let deadline = Instant::now() + Duration::from_millis(serve_ms.min(600_000));
+    let sd_notify = SdNotifyClient::from_env();
+    let ready_status = if startup_open_suspended > 0 {
+        format!(
+            "mode={mode_label} roots={roots_count} open_suspended={startup_open_suspended} (recovery_required)"
+        )
+    } else if journal_corrupt {
+        format!("mode={mode_label} roots={roots_count} health=degraded_journal")
+    } else {
+        format!("mode={mode_label} roots={roots_count} health=ok")
+    };
+    let _ = sd_notify.notify_ready(&ready_status);
+
+    let deadline = serve_ms.map(|ms| Instant::now() + Duration::from_millis(ms.min(600_000)));
+    let watchdog_interval = sd_notify.watchdog_interval();
+    let mut last_watchdog = Instant::now();
     let mut total_handled: u64 = 0;
-    while Instant::now() < deadline {
+
+    while !shutdown_requested() {
+        if let Some(limit) = deadline
+            && Instant::now() >= limit
+        {
+            break;
+        }
         let count = server.poll_connections(&mut handler, 16);
         total_handled = total_handled.saturating_add(count as u64);
         handler.check_agent_heartbeat();
+
+        if let Some(interval) = watchdog_interval
+            && last_watchdog.elapsed() >= interval
+        {
+            let _ = sd_notify.notify_watchdog();
+            last_watchdog = Instant::now();
+        }
+
         if count == 0 {
             thread::sleep(Duration::from_millis(10));
         }
     }
 
+    let _ = sd_notify.notify_stopping("graceful shutdown");
     tracing::info!(
         handled_connections = total_handled,
+        shutdown_signal = shutdown_requested(),
         "cyrowalld_ipc_serve_completed"
     );
     Ok(())
@@ -577,7 +670,7 @@ fn run(cli: Cli) -> Result<(), CyroWallError> {
         return run_bounded_observe(&config, duration_ms, cli.restarted);
     }
 
-    if let Some(serve_ms) = cli.serve_ms {
+    if cli.daemon || cli.serve_ms.is_some() {
         let sock = cli
             .socket
             .unwrap_or_else(|| PathBuf::from(cyrowall_platform::DEFAULT_IPC_SOCKET_PATH));
@@ -585,7 +678,7 @@ fn run(cli: Cli) -> Result<(), CyroWallError> {
             config,
             cli.config,
             sock,
-            serve_ms,
+            cli.serve_ms,
             cli.allow_unprivileged_sandbox,
             cli.polkit_mode,
             cli.restarted,

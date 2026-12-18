@@ -10,8 +10,9 @@
 //!   ONLY redacted summaries for `cyrowall-agent`.
 
 use std::collections::VecDeque;
-use std::fs;
-use std::os::unix::fs::MetadataExt;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -269,18 +270,68 @@ impl DaemonIpcHandler {
             .unwrap_or(false)
     }
 
-    fn persist_config_if_configured(&self) -> Result<(), String> {
+    /// Persists a validated candidate configuration atomically (`0600`, `O_NOFOLLOW`, `fsync`,
+    /// atomic `rename`) BEFORE committing it to `self.config` (`SEC-P12-01`, `SEC-P12-02`).
+    fn persist_config_candidate(&self, candidate: &CyroWallConfig) -> Result<(), String> {
         let Some(ref cfg_path) = self.config_path else {
             return Ok(());
         };
-        self.config.validate().map_err(|e| e.to_string())?;
-        let serialized = toml::to_string_pretty(&self.config)
+        candidate.validate().map_err(|e| e.to_string())?;
+        let parent = cfg_path
+            .parent()
+            .ok_or_else(|| "config path must have a parent directory".to_owned())?;
+        let parent_meta = fs::symlink_metadata(parent)
+            .map_err(|e| format!("cannot inspect config parent directory: {e}"))?;
+        if parent_meta.file_type().is_symlink() || !parent_meta.file_type().is_dir() {
+            return Err("config parent path must be a real non-symlink directory".to_owned());
+        }
+        if (parent_meta.permissions().mode() & 0o002) != 0 {
+            return Err("refusing to write config into a world-writable directory".to_owned());
+        }
+        if let Ok(meta) = fs::symlink_metadata(cfg_path)
+            && meta.file_type().is_symlink()
+        {
+            return Err("refusing to overwrite symlink config file".to_owned());
+        }
+
+        let serialized = toml::to_string_pretty(candidate)
             .map_err(|e| format!("failed to serialize updated config: {e}"))?;
         let tmp_path = cfg_path.with_extension("toml.tmp");
-        fs::write(&tmp_path, serialized)
-            .map_err(|e| format!("failed to write temp config: {e}"))?;
-        fs::rename(&tmp_path, cfg_path)
-            .map_err(|e| format!("failed to atomically replace config: {e}"))?;
+        if let Ok(meta) = fs::symlink_metadata(&tmp_path) {
+            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                return Err("refusing to overwrite non-regular or symlink temp config".to_owned());
+            }
+            let _ = fs::remove_file(&tmp_path);
+        }
+
+        #[cfg(target_os = "linux")]
+        const O_NOFOLLOW: i32 = 0o400_000;
+        #[cfg(not(target_os = "linux"))]
+        const O_NOFOLLOW: i32 = 0;
+
+        let write_result = (|| -> Result<(), std::io::Error> {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .custom_flags(O_NOFOLLOW)
+                .open(&tmp_path)?;
+            file.write_all(serialized.as_bytes())?;
+            file.sync_all()?;
+            Ok(())
+        })();
+        if let Err(err) = write_result {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(format!("failed to durably write temp config: {err}"));
+        }
+
+        if let Err(err) = fs::rename(&tmp_path, cfg_path) {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(format!("failed to atomically replace config: {err}"));
+        }
+        if let Ok(dir_fd) = File::open(parent) {
+            let _ = dir_fd.sync_all();
+        }
         Ok(())
     }
 
@@ -385,7 +436,7 @@ impl DaemonIpcHandler {
             .map(|r| sanitize_untrusted_text(&r.label, 64).replace(['/', '\\'], "_"))
             .collect();
 
-        let (open_suspended, unresolved) = match self.journal.load_verified() {
+        let (open_suspended, unresolved, journal_corrupt) = match self.journal.load_verified() {
             Ok(state) => {
                 let open = state
                     .incidents
@@ -405,14 +456,26 @@ impl DaemonIpcHandler {
                     })
                     .count()
                     .min(usize::from(u16::MAX)) as u16;
-                (open, unres)
+                (open, unres, false)
             }
-            Err(_) => (0, 0),
+            Err(_) => (0, 0, true),
         };
+
+        let mut health = self.metrics.health.unwrap_or(ServiceHealth::Healthy);
+        let mut degraded_reasons = self.metrics.degraded_reasons.clone();
+        if journal_corrupt {
+            health = ServiceHealth::Degraded;
+            if !degraded_reasons
+                .iter()
+                .any(|r| r == "journal_integrity_error")
+            {
+                degraded_reasons.push("journal_integrity_error".to_owned());
+            }
+        }
 
         IpcResponse::Status {
             mode: mode_to_wire(self.config.mode),
-            health: self.metrics.health.unwrap_or(ServiceHealth::Healthy),
+            health,
             protected_roots_count: visible_roots.len().min(usize::from(u16::MAX)) as u16,
             open_suspended_count: open_suspended,
             dropped_events_total: self.metrics.dropped_events_total,
@@ -423,9 +486,11 @@ impl DaemonIpcHandler {
             permission_timeouts_total: self.metrics.permission_timeouts_total,
             ignore_excluded_total: self.metrics.ignore_excluded_total,
             privilege_degraded: self.metrics.privilege_degraded,
-            restart_recovery_pending: self.metrics.restart_recovery_pending || open_suspended > 0,
+            restart_recovery_pending: self.metrics.restart_recovery_pending
+                || open_suspended > 0
+                || journal_corrupt,
             active_canaries_count: self.metrics.active_canaries_count,
-            degraded_reasons: self.metrics.degraded_reasons.clone(),
+            degraded_reasons,
             protected_root_labels: visible_roots,
             unresolved_incidents_count: unresolved,
             agent_connected: self.is_agent_connected(),
@@ -608,6 +673,10 @@ impl DaemonIpcHandler {
         let target_mode = wire_to_mode(target_mode_wire);
         let mut candidate = self.config.clone();
         candidate.mode = target_mode;
+        // README §4 #15 / SEC-P12-03: leaving SUSPEND mode always disarms permission gating.
+        if candidate.mode.is_non_blocking() {
+            candidate.optional_features.permission_gating = false;
+        }
         if target_mode == OperationMode::Suspend {
             if !suspend_risk_acknowledged {
                 return IpcResponse::Error {
@@ -625,14 +694,15 @@ impl DaemonIpcHandler {
             };
         }
 
-        let prev = self.config.mode;
-        self.config = candidate;
-        if let Err(err) = self.persist_config_if_configured() {
+        // Persist durably BEFORE mutating in-memory config so disk-full/write errors roll back cleanly.
+        if let Err(err) = self.persist_config_candidate(&candidate) {
             return IpcResponse::Error {
                 code: ErrorCode::IoFailure.as_str().to_owned(),
                 message: sanitize_untrusted_text(&err, 220),
             };
         }
+        let prev = self.config.mode;
+        self.config = candidate;
 
         let wall_ms = now_wall_ms();
         let mut open_ids = Vec::new();
@@ -829,13 +899,13 @@ impl DaemonIpcHandler {
             };
         }
 
-        self.config = candidate;
-        if let Err(err) = self.persist_config_if_configured() {
+        if let Err(err) = self.persist_config_candidate(&candidate) {
             return IpcResponse::Error {
                 code: ErrorCode::IoFailure.as_str().to_owned(),
                 message: sanitize_untrusted_text(&err, 220),
             };
         }
+        self.config = candidate;
 
         let wall_ms = now_wall_ms();
         let _ = self.journal.append(
@@ -896,10 +966,12 @@ impl DaemonIpcHandler {
 
         let mut candidate = self.config.clone();
         candidate.protected_roots.remove(pos);
-        // Never allow SUSPEND with empty protected roots — downgrade safely to ALERT_ONLY if last root removed.
+        // Never allow SUSPEND with empty protected roots — downgrade safely to ALERT_ONLY and
+        // disarm permission gating if last root is removed.
         let downgraded =
             if candidate.protected_roots.is_empty() && candidate.mode == OperationMode::Suspend {
                 candidate.mode = OperationMode::AlertOnly;
+                candidate.optional_features.permission_gating = false;
                 true
             } else {
                 false
@@ -910,13 +982,13 @@ impl DaemonIpcHandler {
                 message: sanitize_untrusted_text(&err.to_string(), 220),
             };
         }
-        self.config = candidate;
-        if let Err(err) = self.persist_config_if_configured() {
+        if let Err(err) = self.persist_config_candidate(&candidate) {
             return IpcResponse::Error {
                 code: ErrorCode::IoFailure.as_str().to_owned(),
                 message: sanitize_untrusted_text(&err, 220),
             };
         }
+        self.config = candidate;
 
         let wall_ms = now_wall_ms();
         let summary = if downgraded {

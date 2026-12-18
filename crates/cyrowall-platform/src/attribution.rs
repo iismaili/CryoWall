@@ -182,6 +182,9 @@ impl AttributionProvider for LinuxProcAttributionProvider {
             return PackageOwnership::Unavailable;
         }
         let Ok(mut child) = Command::new(rpm_bin)
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("LC_ALL", "C")
             .arg("-qf")
             .arg("--qf")
             .arg("%{NAME}-%{VERSION}-%{RELEASE}\n")

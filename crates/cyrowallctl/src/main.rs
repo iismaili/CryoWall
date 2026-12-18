@@ -4,6 +4,7 @@
 //! lookup, redacted status rendering, canary management, incident review/resume, and
 //! daemonless emergency recovery (`ADR-003`, `ADR-007`, `SR-REC-01..05`).
 
+mod lifecycle_commands;
 mod ux_commands;
 
 use std::fs;
@@ -13,21 +14,22 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use cyrowall_core::{
-    CanaryManager, CanaryRegistryStore, CyroWallError, DEFAULT_INCIDENT_DIR,
-    DisableProtectionReviewReport, IncidentJournal, IncidentJournalEvent, IncidentTimelineBoundary,
-    JOURNAL_FILENAME, MVP_AUTO_RESTORE_DISABLED, ManualReviewDecision, MvpActionBoundary,
-    OperationMode, ProcessControlOps, ReconstructedIncident, RecoveryCandidateSafety,
-    RestorePlanRequest, RestoreStrategy, ResumeExecutionRequest, SNAPSHOT_NOT_A_BACKUP_DISCLAIMER,
-    SelfProcessIdentity, SnapshotBackend, SnapshotCatalogStore, build_guided_restore_plan,
-    correlate_snapshots_for_incident, error_catalog, evaluate_emergency_status,
-    evaluate_stop_ownership, execute_verified_resume, inspect_snapshot_readonly,
-    parse_and_migrate_config, record_manual_review_in_journal, suggest_allowlist_for_incident,
+    CanaryManager, CanaryRegistryStore, CompressedIncidentDigest, CyroWallConfig, CyroWallError,
+    DEFAULT_INCIDENT_DIR, DisableProtectionReviewReport, IncidentExplainerEngine, IncidentJournal,
+    IncidentJournalEvent, IncidentTimelineBoundary, JOURNAL_FILENAME, MVP_AUTO_RESTORE_DISABLED,
+    ManualReviewDecision, MvpActionBoundary, OperationMode, ProcessControlOps,
+    ReconstructedIncident, RecoveryCandidateSafety, RestorePlanRequest, RestoreStrategy,
+    ResumeExecutionRequest, SNAPSHOT_NOT_A_BACKUP_DISCLAIMER, SelfProcessIdentity, SnapshotBackend,
+    SnapshotCatalogStore, build_guided_restore_plan, correlate_snapshots_for_incident,
+    error_catalog, evaluate_emergency_status, evaluate_stop_ownership, execute_verified_resume,
+    format_explanation_text, inspect_snapshot_readonly, parse_and_migrate_config,
+    record_manual_review_in_journal, suggest_allowlist_for_incident,
 };
 use cyrowall_events::{IpcFrame, IpcRequest, IpcResponse, ipc::IpcBody};
 use cyrowall_platform::{
     DEFAULT_IPC_SOCKET_PATH, LinuxBtrfsSnapshotBackend, LinuxFileIdentityProbe,
-    LinuxProcessControlOps, inspect_directory_bounded, probe_btrfs_runtime, probe_filesystem_path,
-    probe_platform_capabilities, read_linux_boot_id,
+    LinuxProcessControlOps, OfflineSubprocessLlmBackend, inspect_directory_bounded,
+    probe_btrfs_runtime, probe_filesystem_path, probe_platform_capabilities, read_linux_boot_id,
 };
 
 #[derive(Debug, Parser)]
@@ -310,6 +312,90 @@ enum Commands {
         #[arg(long)]
         allow_unprivileged_sandbox: bool,
     },
+    /// Service health check and pre-upgrade/pre-uninstall/post-restart suspended-incident verification (`Faz 13`).
+    HealthCheck {
+        /// Optional TOML configuration file (defaults to `/etc/cyrowall/cyrowall.toml`).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Optional incident journal file (defaults to `/var/lib/cyrowall/incidents/journal.jsonl`).
+        #[arg(long)]
+        journal: Option<PathBuf>,
+        /// Optional Unix domain socket path (defaults to `/run/cyrowall/cyrowalld.sock`).
+        #[arg(long)]
+        socket: Option<PathBuf>,
+        /// Run pre-lifecycle suspended-incident warning check (`upgrade`, `uninstall`, `stop`).
+        #[arg(long, value_enum)]
+        pre_lifecycle: Option<lifecycle_commands::LifecycleStage>,
+        /// Verify zero orphaned/suspended incidents remain after systemd restart or package upgrade.
+        #[arg(long)]
+        post_restart: bool,
+        /// Require live `cyrowalld` IPC reachability to pass.
+        #[arg(long)]
+        require_daemon: bool,
+        /// Return non-zero exit code when any open CyroWall-suspended incident exists.
+        #[arg(long)]
+        fail_on_suspended: bool,
+        /// Emit structured redacted JSON output.
+        #[arg(long)]
+        json: bool,
+        /// Allow unprivileged sandbox socket/journal paths during isolated testing.
+        #[arg(long)]
+        allow_unprivileged_sandbox: bool,
+    },
+    /// Emit a redacted, PII-free local service and platform diagnostic bundle (`Faz 13`).
+    Diagnose {
+        /// Optional TOML configuration file (defaults to `/etc/cyrowall/cyrowall.toml`).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Optional incident journal file (defaults to `/var/lib/cyrowall/incidents/journal.jsonl`).
+        #[arg(long)]
+        journal: Option<PathBuf>,
+        /// Optional Unix domain socket path (defaults to `/run/cyrowall/cyrowalld.sock`).
+        #[arg(long)]
+        socket: Option<PathBuf>,
+        /// Emit structured redacted JSON output.
+        #[arg(long)]
+        json: bool,
+        /// Allow unprivileged sandbox socket/journal paths during isolated testing.
+        #[arg(long)]
+        allow_unprivileged_sandbox: bool,
+    },
+    /// Explicitly purge CyroWall metadata/config/logs (and separately snapshots) after uninstall (`KVKK/GDPR`, `Faz 13`).
+    PurgeData {
+        /// CyroWall configuration directory (defaults to `/etc/cyrowall`).
+        #[arg(long, default_value = lifecycle_commands::DEFAULT_SYSTEM_CONFIG_DIR)]
+        config_dir: PathBuf,
+        /// CyroWall persistent state directory (defaults to `/var/lib/cyrowall`).
+        #[arg(long, default_value = lifecycle_commands::DEFAULT_SYSTEM_STATE_DIR)]
+        state_dir: PathBuf,
+        /// CyroWall log directory (defaults to `/var/log/cyrowall`).
+        #[arg(long, default_value = lifecycle_commands::DEFAULT_SYSTEM_LOG_DIR)]
+        log_dir: PathBuf,
+        /// CyroWall snapshot directory (defaults to `/.cyrowall-snapshots`).
+        #[arg(long, default_value = lifecycle_commands::DEFAULT_SYSTEM_SNAPSHOT_DIR)]
+        snapshot_dir: PathBuf,
+        /// Optional incident journal path override.
+        #[arg(long)]
+        journal: Option<PathBuf>,
+        /// Explicit confirmation required to delete CyroWall config, incident state, and logs.
+        #[arg(long)]
+        confirm_purge_state: bool,
+        /// Opt-in flag to include managed snapshot directory (NEVER deleted with state alone).
+        #[arg(long)]
+        include_snapshots: bool,
+        /// Separate explicit confirmation required alongside `--include-snapshots`.
+        #[arg(long)]
+        confirm_purge_snapshots: bool,
+        /// Override open-suspended-incident guard ONLY after manual verification.
+        #[arg(long)]
+        force_with_suspended: bool,
+        /// Emit structured JSON output.
+        #[arg(long)]
+        json: bool,
+        /// Allow isolated sandbox target directories during testing.
+        #[arg(long)]
+        allow_unprivileged_sandbox: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -424,6 +510,32 @@ enum IncidentCommands {
         #[arg(long)]
         journal: Option<PathBuf>,
         /// Allow unprivileged sandbox journal path during isolated testing.
+        #[arg(long)]
+        allow_unprivileged_sandbox: bool,
+    },
+    /// On-demand redacted incident explanation (default: zero-token deterministic template; optional offline local LLM via `--use-local-llm`, `SR-LLM-01..04`).
+    Explain {
+        /// Incident identifier.
+        incident_id: String,
+        /// Optional local Unix socket path to fetch redacted incident detail from live `cyrowalld`.
+        #[arg(long)]
+        socket: Option<PathBuf>,
+        /// Optional verified incident journal path (strictly projected through `to_redacted_view()`).
+        #[arg(long)]
+        journal: Option<PathBuf>,
+        /// Optional CyroWall TOML configuration file (needed to enable opt-in `[llm]` settings).
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Explicitly request the opt-in offline local LLM advisory summary (falls back deterministically on any fault).
+        #[arg(long)]
+        use_local_llm: bool,
+        /// Display language override (`tr` or `en`).
+        #[arg(long)]
+        lang: Option<String>,
+        /// Output structured JSON `IncidentExplanation`.
+        #[arg(long)]
+        json: bool,
+        /// Allow unprivileged sandbox socket during isolated testing.
         #[arg(long)]
         allow_unprivileged_sandbox: bool,
     },
@@ -1018,6 +1130,65 @@ fn run(cli: Cli) -> Result<(), CyroWallError> {
             println!("{json}");
             Ok(())
         }
+        Commands::HealthCheck {
+            config,
+            journal,
+            socket,
+            pre_lifecycle,
+            post_restart,
+            require_daemon,
+            fail_on_suspended,
+            json,
+            allow_unprivileged_sandbox,
+        } => lifecycle_commands::run_health_check(lifecycle_commands::HealthCheckArgs {
+            config,
+            journal,
+            socket,
+            pre_lifecycle,
+            post_restart,
+            require_daemon,
+            fail_on_suspended,
+            json,
+            allow_unprivileged_sandbox,
+        }),
+        Commands::Diagnose {
+            config,
+            journal,
+            socket,
+            json,
+            allow_unprivileged_sandbox,
+        } => lifecycle_commands::run_diagnose(lifecycle_commands::DiagnoseArgs {
+            config,
+            journal,
+            socket,
+            json,
+            allow_unprivileged_sandbox,
+        }),
+        Commands::PurgeData {
+            config_dir,
+            state_dir,
+            log_dir,
+            snapshot_dir,
+            journal,
+            confirm_purge_state,
+            include_snapshots,
+            confirm_purge_snapshots,
+            force_with_suspended,
+            json,
+            allow_unprivileged_sandbox,
+        } => lifecycle_commands::run_purge_data(lifecycle_commands::PurgeDataArgs {
+            config_dir,
+            state_dir,
+            log_dir,
+            snapshot_dir,
+            journal,
+            confirm_purge_state,
+            include_snapshots,
+            confirm_purge_snapshots,
+            force_with_suspended,
+            json,
+            allow_unprivileged_sandbox,
+        }),
     }
 }
 
@@ -1229,6 +1400,78 @@ fn run_incident_command(action: IncidentCommands) -> Result<(), CyroWallError> {
             let json = serde_json::to_string_pretty(&out)
                 .map_err(|e| CyroWallError::ConfigParse(e.to_string()))?;
             println!("{json}");
+            Ok(())
+        }
+        IncidentCommands::Explain {
+            incident_id,
+            socket,
+            journal,
+            config,
+            use_local_llm,
+            lang,
+            json,
+            allow_unprivileged_sandbox,
+        } => {
+            let locale = ux_commands::resolve_locale(lang.as_deref());
+            let cfg = match config {
+                Some(cfg_path) => {
+                    let raw = fs::read_to_string(&cfg_path)?;
+                    let (parsed, _) = parse_and_migrate_config(&raw)?;
+                    parsed
+                }
+                None => CyroWallConfig::default(),
+            };
+
+            let digest = if let Some(sock) = socket {
+                let client = ux_commands::make_ipc_client(sock, allow_unprivileged_sandbox);
+                match client.send_request(
+                    41,
+                    IpcRequest::GetRedactedIncident {
+                        incident_id: incident_id.clone(),
+                    },
+                )? {
+                    IpcResponse::RedactedIncidentDetail { detail } => {
+                        CompressedIncidentDigest::from_ipc_detail(&detail)
+                    }
+                    IpcResponse::Error { code, message } => {
+                        return Err(CyroWallError::PlatformPermissionDenied(format!(
+                            "{code}: {message}"
+                        )));
+                    }
+                    other => {
+                        return Err(CyroWallError::ConfigParse(format!(
+                            "unexpected IPC response for incident explain: {other:?}"
+                        )));
+                    }
+                }
+            } else {
+                let journal_path = journal.unwrap_or_else(default_journal_path);
+                let store = IncidentJournal::open_file(journal_path, 50 * 1024 * 1024)?;
+                let state = store.load_verified()?;
+                let inc = state.incidents.get(&incident_id).ok_or_else(|| {
+                    CyroWallError::IncidentJournalFailure(format!(
+                        "incident `{incident_id}` not found"
+                    ))
+                })?;
+                // Strictly project through `to_redacted_view()` so zero root-only paths enter digest.
+                CompressedIncidentDigest::from_redacted_view(&inc.to_redacted_view())
+            };
+
+            let backend = OfflineSubprocessLlmBackend::new(cfg.llm.clone());
+            let mut engine = IncidentExplainerEngine::new(
+                cfg.optional_features.local_llm_explainer,
+                cfg.llm.clone(),
+                backend,
+            );
+            let explanation = engine.explain(&digest, locale, use_local_llm, now_wall_ms());
+
+            if json {
+                let out = serde_json::to_string_pretty(&explanation)
+                    .map_err(|e| CyroWallError::ConfigParse(e.to_string()))?;
+                println!("{out}");
+            } else {
+                print!("{}", format_explanation_text(&explanation));
+            }
             Ok(())
         }
     }

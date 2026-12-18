@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CyroWall — Linux Masaüstü Erken Müdahale Kalkanı (v0.1.0)</title>
+  <meta name="description" content="Fedora Linux masaüstü için yerel, açık kaynaklı, varsayılan ALERT_ONLY, sıfır bulut telemetrili davranış tabanlı fidye yazılımı erken müdahale kalkanı.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">İçeriğe atla</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">CW</span>
+        <div>
+          <p class="brand-name">CyroWall</p>
+          <p class="brand-sub">v0.1.0 · Fedora Linux Masaüstü · Yerel &amp; Açık Kaynak</p>
+        </div>
+      </div>
+      <nav aria-label="Ana gezinme">
+        <ul class="nav-list">
+          <li><a href="#mimari">Mimari</a></li>
+          <li><a href="#olcumler">Ölçümler</a></li>
+          <li><a href="#indirme">İndirme &amp; İmza</a></li>
+          <li><a href="#sinirlamalar">Sınırlamalar</a></li>
+          <li><a href="#gizlilik">Gizlilik &amp; Güvenlik</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="badge">Varsayılan: ALERT_ONLY · Sıfır bulut telemetrisi · Gelen ağ dinleyicisi yok</p>
+      <h1 id="hero-title">Linux masaüstünüz için yerel, denetlenebilir erken müdahale kalkanı</h1>
+      <p class="lead">
+        CyroWall, Fedora Workstation üzerinde yalnızca açıkça seçtiğiniz klasörlerdeki şüpheli toplu dosya
+        değişikliklerini <code>fanotify</code>, canary dosyaları ve sabit bellekli davranışsal risk motoruyla izler;
+        kanıta dayalı kaynak atfı üretir ve yalnızca açık onayınızla etkinleştirilen <code>SUSPEND</code> modunda
+        şüpheli süreci geri alınabilir <code>SIGSTOP</code> ile askıya alır.
+      </p>
+      <div class="callout" role="note">
+        <strong>Açık kapsam sınırı:</strong> CyroWall bir antivirüs, çevrimdışı yedekleme çözümü veya kurumsal EDR
+        yerine geçmez; sıfır veri kaybı veya tüm fidye yazılımlarını %100 durdurma garantisi vermez.
+      </div>
+    </section>
+
+    <section id="mimari" aria-labelledby="mimari-title">
+      <h2 id="mimari-title">Mimari ve Güvenlik Değişmezleri</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>En Az Ayrıcalık ve Ayrıcalık Ayrımı</h3>
+          <p>
+            Sertleştirilmiş sistem servisi <code>cyrowalld</code> (<code>systemd-analyze</code>: <strong>1.9 OK :-)</strong>,
+            <code>PrivateNetwork=yes</code>, yalnızca <code>AF_UNIX</code>) ile sıfır-capability kullanıcı oturumu ajanı
+            <code>cyrowall-agent</code> (<strong>1.0 OK :-)</strong>) ayrı çalışır. Ajan kapansa dahi koruma ve CLI kurtarma sürer.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Doğrulanmış, Geri Alınabilir Müdahale</h3>
+          <p>
+            Kurulumda mod <code>ALERT_ONLY</code>, koruma alanı boştur. Opt-in <code>SUSPEND</code> modunda
+            <code>pidfd_send_signal(SIGSTOP)</code> öncesi kimlik ve başlangıç zamanı doğrulanır, SHA-256 hash zincirli
+            WAL günlüğüne <code>fsync</code> yapılır. <code>SIGKILL</code> veya otomatik silme yoktur; daemon kapalıyken
+            <code>emergency-resume</code> çalışır.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Kanıta Dayalı Kaynak Atfı</h3>
+          <p>
+            Süreç adı ve komut satırı güvenilmeyen girdi sayılır. Sahte <code>comm</code>, silinmiş/<code>memfd</code>
+            yürütülebilir veya PID yeniden kullanımında kanıt yetersizse CyroWall tahmin yürütmez, <code>unknown</code>
+            raporlar ve otomatik müdahale yapmaz.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Opsiyonel ve Güvenli Düşüşlü Katmanlar</h3>
+          <p>
+            <code>libbpf CO-RE</code> eBPF telemetri (<code>Dual MIT/GPL</code>, salt gözlem), Btrfs RO snapshot
+            (yedekleme değildir) ve çevrimdışı yerel LLM açıklayıcı (<code>unshare -r -n</code>) varsayılan kapalıdır.
+            SELinux, Secure Boot ve kernel lockdown hiçbir koşulda devre dışı bırakılmaz.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="olcumler" aria-labelledby="olcumler-title">
+      <h2 id="olcumler-title">Ölçülen Performans ve Doğrulama Sonuçları</h2>
+      <p>
+        Aşağıdaki her değer proje deposundaki <code>docs/CLAIMS_LEDGER.md</code> ve <code>docs/BENCHMARK_REPORT.md</code>
+        kayıtlarına bağlıdır. Ölçümler Fedora 45 sandbox ortamında (<code>7.3.8-300.fc45.x86_64</code>, <code>1 warmup + 5 koşu</code>)
+        alınmıştır; temiz VM ve 24 saat soak testleri açıkça <strong>VM-Pending</strong> olarak ayrılır.
+      </p>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <caption>CyroWall v0.1.0 doğrulanan metrikler (İddia Defteri özeti)</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Metrik / Kontrol</th>
+              <th scope="col">Ölçülen Sonuç</th>
+              <th scope="col">Kapsam ve Sınır</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>CL-PERF-01</code></td>
+              <td>Sıcak yol olay işleme (50k olay, 64 PID)</td>
+              <td><code>p50=523 ns</code>, <code>p95=609 ns</code>, <code>p99=660 ns</code>, <code>0</code> drop</td>
+              <td>Sandbox süreç ölçümü (cgroup v2 VM testi <code>VM-Pending</code>)</td>
+            </tr>
+            <tr>
+              <td><code>CL-PERF-02</code></td>
+              <td>PID seli bellek tavanı (10k PID) &amp; 250k soak</td>
+              <td><code>VmHWM=13.4–14.8 MiB</code>; 250k soak <code>0 KiB</code> RSS artışı, <code>0</code> FD sızıntısı</td>
+              <td>Hızlandırılmış sandbox soak (24 saat VM soak <code>VM-Pending</code>)</td>
+            </tr>
+            <tr>
+              <td><code>CL-PERF-03/04</code></td>
+              <td>Sentetik <code>files-lost-before-stop</code> (50–500 dosya/s)</td>
+              <td>Canary tetiklemeli: <strong>3/3/3</strong> dosya; canary'siz: <strong>14–20</strong> dosya</td>
+              <td>Canlı Linux <code>pidfd SIGSTOP</code> sentetik yazıcı (sıfır veri kaybı değildir)</td>
+            </tr>
+            <tr>
+              <td><code>CL-SEC-03</code></td>
+              <td>Sentetik FP/FN matrisi (16 fixture)</td>
+              <td>FP <code>SUSPEND</code>: <strong>0/8</strong>; sentetik saldırı tespiti: <strong>6/6</strong></td>
+              <td>Deterministik paket (canlı masaüstü gözlemi <code>VM-Pending</code>)</td>
+            </tr>
+            <tr>
+              <td><code>CL-SEC-04</code></td>
+              <td>Kaynak atfı doğruluğu (8 senaryo + canlı <code>/proc</code>)</td>
+              <td><strong>8/8 (%100)</strong> doğru atıf/güven; <strong>0/8 (%0,0)</strong> yanlış atıf</td>
+              <td>Sandbox + canlı <code>/proc</code> spoof ve Python yorumlayıcı</td>
+            </tr>
+            <tr>
+              <td><code>CL-SEC-06/08</code></td>
+              <td>Sertleştirme, güvenlik incelemesi &amp; SBOM</td>
+              <td><code>1.9</code> / <code>1.0 OK :-)</code>; 0 açık Kritik/Yüksek; 97 bileşenli CycloneDX 1.5 SBOM</td>
+              <td><code>docs/SECURITY_REVIEW.md</code>, <code>cargo deny</code> / <code>cargo audit</code> temiz</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="indirme" aria-labelledby="indirme-title">
+      <h2 id="indirme-title">İndirme ve İmza Doğrulaması (Yalnızca HTTPS)</h2>
+      <p>
+        CyroWall kendi kendini ağdan güncellemez. Paketleri <strong>yalnızca HTTPS üzerinden ve imzalı sürüm deposundan</strong>
+        indirin ve kurmadan önce OpenPGP imzası ile SHA-256 özetlerini doğrulayın:
+      </p>
+      <pre><code># 1) Projenin yayımlanan sürüm OpenPGP genel anahtarını içe aktarın ve parmak izini doğrulayın
+gpg --import cyrowall-release-signing-key.pub
+gpg --fingerprint
+
+# 2) SHA256SUMS ve RPM paketinin ayrık OpenPGP imzalarını doğrulayın
+gpg --verify SHA256SUMS.asc SHA256SUMS
+gpg --verify cyrowall-0.1.0-1.fc45.x86_64.rpm.asc cyrowall-0.1.0-1.fc45.x86_64.rpm
+
+# 3) SHA-256 dosya özetlerini doğrulayın (1 bayt kurcalama dahi reddedilir)
+sha256sum -c SHA256SUMS
+
+# 4) İsteğe bağlı RPM imza kontrolü ve Fedora kurulumu
+sudo rpm --import cyrowall-release-signing-key.pub
+rpm --checksig -v cyrowall-0.1.0-1.fc45.x86_64.rpm
+sudo dnf install ./cyrowall-0.1.0-1.fc45.x86_64.rpm</code></pre>
+      <p>
+        Kurulum sonrası servis varsayılan kapalı ve <code>ALERT_ONLY</code> modundadır. İlk başlatma, koruma alanı seçimi ve
+        SBOM konumları (<code>/usr/share/cyrowall/sbom/cyrowall-0.1.0-sbom.cdx.json</code>) için depodaki
+        <code>docs/INSTALL_FEDORA.md</code> ve <code>docs/UNINSTALL.md</code> belgelerini izleyin.
+      </p>
+    </section>
+
+    <section id="sinirlamalar" aria-labelledby="sinirlamalar-title">
+      <h2 id="sinirlamalar-title">Bilinen Sınırlamalar</h2>
+      <ul class="plain-list">
+        <li><strong>Sıfır veri kaybı garantisi yoktur:</strong> Davranışsal tespit ilk değişikliklerden sonra tetiklenir; Btrfs snapshot yedekleme değildir. Düzenli çevrimdışı yedekleme zorunludur.</li>
+        <li><strong>Çok yavaş (trickle) saldırılar:</strong> 30 sn pencere hız eşiği altında kalan ve canary'lerden kaçınan yazmalar tespit edilmeyebilir.</li>
+        <li><strong>Aynı-UID <code>SIGCONT</code> yarış penceresi:</strong> Ayrıcalıklı daemon kaçışı yoklama döngüsünde yakalayıp yeniden durdurur ve alarm üretir; ancak iki yoklama arasında kısa bir pencere kalır.</li>
+        <li><strong>Kapsam dışı ortamlar:</strong> Root/çekirdek/firmware kompromisi, Windows/macOS, NFS/SMB/FUSE dosya sistemleri ve merkezi bulut/EDR yönetimi desteklenmez.</li>
+        <li><strong>Açık VM/UX doğrulamaları:</strong> Temiz Fedora VM <code>dnf</code>/SELinux <code>Enforcing</code>/24 saat soak (<code>VM-Pending</code>) ve gerçek kullanıcı UX değerlendirmesi (<code>UX-Pending</code>) devam etmektedir (<code>docs/KNOWN_LIMITATIONS.md</code>).</li>
+      </ul>
+    </section>
+
+    <section id="gizlilik" aria-labelledby="gizlilik-title">
+      <h2 id="gizlilik-title">Gizlilik (KVKK/GDPR), Güvenlik Bildirimi ve Lisanslar</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Gizlilik ve Veri Minimizasyonu</h3>
+          <p>
+            Dosya içeriği <code>0 B</code> saklanır; bulut telemetrisi ve gelen ağ dinleyicisi yoktur. Bu web sitesi
+            statiktir: çerez kullanmaz, üçüncü taraf betik/yazı tipi/analitik yüklemez ve katı CSP + HSTS ile sunulur.
+            Ayrıntılar: <code>PRIVACY.md</code> ve <code>docs/DATA_HANDLING.md</code>.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Güvenlik Açığı Bildirimi</h3>
+          <p>
+            Güvenlik açıklarını herkese açık issue olarak paylaşmayın. Ayrıntılı bildirim kanalı, 3 iş günü alındı ve
+            7 gün triyaj hedefleri için <code>SECURITY.md</code> ve
+            <a href=".well-known/security.txt"><code>/.well-known/security.txt</code></a> dosyalarına bakın.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Lisans ve Tedarik Zinciri</h3>
+          <p>
+            Kullanıcı alanı kodu <code>MIT OR Apache-2.0</code>, isteğe bağlı eBPF C kaynağı <code>Dual MIT/GPL</code>
+            (<code>ADR-009</code>) lisanslıdır. Tüm 90 kilitli üçüncü taraf crate <code>THIRD_PARTY_NOTICES.md</code> ve
+            CycloneDX 1.5 SBOM içinde belgelenir.
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>CyroWall v0.1.0 · Yerel, açık kaynaklı Linux masaüstü koruma aracı · Çerez yok · Üçüncü taraf izleyici yok</p>
+      <p>
+        <a href="https://github.com/cyrowall/cyrowall" rel="noopener noreferrer">Kaynak Depo</a> ·
+        <a href=".well-known/security.txt">security.txt</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

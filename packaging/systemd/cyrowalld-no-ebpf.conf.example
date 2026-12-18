@@ -1,0 +1,5 @@
+# Optional systemd drop-in for /etc/systemd/system/cyrowalld.service.d/10-no-ebpf.conf
+# Drops CAP_BPF and CAP_PERFMON when optional eBPF telemetry is disabled (`ebpf_telemetry = false`).
+[Service]
+CapabilityBoundingSet=
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_KILL CAP_DAC_READ_SEARCH

@@ -17,7 +17,14 @@ use cyrowall_core::{
 };
 use cyrowall_events::{AttributionConfidence, NamespaceIsolation, ProcessIdentity};
 use cyrowall_platform::LinuxProcessControlOps;
-use tempfile::tempdir;
+use tempfile::TempDir;
+
+fn tempdir() -> std::io::Result<TempDir> {
+    let dir = tempfile::tempdir()?;
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700))?;
+    Ok(dir)
+}
 
 struct ChildGuard(Child);
 

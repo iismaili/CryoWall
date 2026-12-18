@@ -1,7 +1,7 @@
 # CyroWall — Platform, Çekirdek ve Dosya Sistemi Destek Matrisi
 
-**Faz:** 02 — Teknik fizibilite (Faz 08 eBPF ve Faz 09 Btrfs snapshot matrisiyle güncellendi)  
-**Tarih:** 2026-12-16  
+**Faz:** 02 — Teknik fizibilite (Faz 08 eBPF, Faz 09 Btrfs snapshot ve Faz 13 RPM/SELinux paketleme ile güncellendi)  
+**Tarih:** 2026-12-18  
 **İlgili belgeler:** [POC_RESULTS.md](./POC_RESULTS.md) · [EBPF_SUPPORT.md](./EBPF_SUPPORT.md) · [SNAPSHOT_AND_RECOVERY.md](./SNAPSHOT_AND_RECOVERY.md) · [SECURITY_REQUIREMENTS.md](./SECURITY_REQUIREMENTS.md) · [ADR-001](./adr/ADR-001-fanotify-ve-ebpf-sorumluluk-sinirlari.md) · [ADR-006](./adr/ADR-006-btrfs-snapshot-kapsami-ve-restore-ux.md) · [ADR-012](./adr/ADR-012-ebpf-telemetri-kapsami-hacim-filtreleri-ve-ek-baglam.md)
 
 > [!IMPORTANT]
@@ -16,7 +16,7 @@
 | **Fedora Workstation (KDE Plasma, x86_64)** | **Birincil hedef** | `cyrowalld` (`systemd`) + `cyrowall-agent` (`systemd --user`, D-Bus bildirimleri) + `cyrowallctl` | Sandbox'ta doğrulandı (Fedora 45, çekirdek `7.3.8`); VM canlı oturum `VM-Pending` |
 | **Linux 6.2+ (`FAN_REPORT_PIDFD`, `FAN_MARK_IGNORE_SURV`)** | **Tam destek** | Olay anında çekirdek `pidfd` yakalanır; PID reuse yarışı en aza iner | `FAN_MARK_IGNORE_SURV` sandbox'ta OK; `FAN_REPORT_PIDFD` başlığı mevcut (`VM-Pending` `CAP_SYS_ADMIN` doğrulaması) |
 | **Linux < 6.2 (`FAN_REPORT_PIDFD` yok)** | **Kısmi (Fallback)** | `/proc/<pid>/stat` (`starttime`) + UID + `exe` doğrulaması; güven düzeyi düşer, belirsizlikte `SUSPEND` yasak | Tasarım sabitlendi (ADR-001 / `SR-ID-01..03`) |
-| **SELinux (`Enforcing`)** | **Tam destek (kapatılmaz)** | `fanotify` + `pidfd` + Unix socket + Btrfs snapshot için uygun etiket/politika (`Faz 13`); eBPF yüklenemezse `fanotify`-only fallback | `VM-Pending` (Fedora VM Enforcing doğrulaması) |
+| **SELinux (`Enforcing`)** | **Tam destek (kapatılmaz)** | Paketli `cyrowall.pp` (`packaging/selinux/cyrowall.{te,fc}`): `fanotify` + `pidfd` + `AF_UNIX` soket + Btrfs snapshot bağlamları, sıfır TCP/UDP izni; opsiyonel eBPF için `cyrowall_enable_ebpf` boolean'ı (varsayılan `off`) | Modül `checkmodule`/`semodule_package` ile derlendi ve RPM'e paketlendi; canlı Fedora VM `Enforcing` AVC doğrulaması `VM-Pending` (`scripts/run_vm_packaging_tests.sh`) |
 | **Secure Boot (`Enabled`) + Kernel Lockdown (`integrity`)** | **Tam destek (kapatılmaz)** | `fanotify`, `pidfd`, `cgroup.freeze`, Btrfs snapshot etkilenmez. CO-RE tracepoint eBPF normalde `integrity` altında çalışır; reddedilirse `fanotify`-only fallback | `VM-Pending` (VM `mokutil`/`lockdown` doğrulaması) |
 | **Kernel Lockdown (`confidentiality`) veya BTF yok** | **Güvenli düşüş (`fanotify`-only)** | eBPF telemetrisi devre dışı bırakılır, `cyrowallctl status` içinde neden görünür raporlanır; dosya koruması `fanotify` ile sürer | Tasarım sabitlendi (ADR-001 / `SR-FAIL-04`) |
 

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Güvenlik Açığı Bildirimi (Özel Kanal — Herkese Açık Issue Açmayın)
+    url: https://github.com/cyrowall/cyrowall/security/advisories/new
+    about: Olası güvenlik açıklarını herkese açık paylaşmayın; SECURITY.md sürecini ve özel güvenlik bildirim kanalını kullanın.

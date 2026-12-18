@@ -1,0 +1,45 @@
+name: Yanlış Pozitif (False Positive) Bildirimi
+description: Meşru bir uygulama/iş yükü için üretilen yanlış alarmı kişisel veri olmadan bildirin.
+title: "[False Positive]: "
+labels: ["false-positive", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Gizlilik Uyarısı:** Gerçek dosya adlarınızı, `/home/<kullanıcı>` yollarınızı veya ham komut satırınızı **paylaşmayın**.
+        Redakte rapor üretmek için:
+        `cyrowallctl export-report --config /etc/cyrowall/cyrowall.toml --journal /var/lib/cyrowall/incidents/journal.jsonl --incident <INCIDENT_ID> --kind false_positive`
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Kişisel Veri Kontrolü
+      options:
+        - label: Paylaştığım çıktının kişisel dosya yolu, dosya içeriği ve gizli parametre içermediğini doğruladım.
+          required: true
+
+  - type: input
+    id: workload
+    attributes:
+      label: Meşru Uygulama / İş Yükü Türü
+      description: Örn. `restic`, `borg`, `tar/zstd`, `ffmpeg`, `git`, `dnf`, `IDE`
+      placeholder: "Örn. borg backup (Fedora paketi)"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: CyroWall ve Sistem Bilgisi
+      placeholder: "cyrowall 0.1.0 / Fedora 45 / ext4 veya Btrfs / ALERT_ONLY"
+    validations:
+      required: true
+
+  - type: textarea
+    id: export_report
+    attributes:
+      label: Redakte `cyrowallctl export-report` JSON Çıktısı
+      description: Paylaşmadan önce kişisel veri kalmadığından emin olun.
+      render: json
+    validations:
+      required: true

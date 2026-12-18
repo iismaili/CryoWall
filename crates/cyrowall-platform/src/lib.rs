@@ -12,7 +12,9 @@ pub mod dbus_notify;
 pub mod ebpf;
 pub mod fanotify;
 pub mod ipc;
+pub mod llm;
 pub mod response;
+pub mod systemd;
 
 pub use attribution::LinuxProcAttributionProvider;
 pub use btrfs::{
@@ -44,9 +46,18 @@ pub use ipc::{
     extract_peer_credentials, read_framed_ipc, verify_socket_endpoint, verify_socket_parent_dir,
     write_framed_ipc,
 };
+pub use llm::{
+    LocalLlmRuntimeProbe, MAX_RAW_LLM_STDERR_BYTES, MAX_RAW_LLM_STDOUT_BYTES,
+    OfflineSubprocessLlmBackend, probe_local_llm_runtime,
+};
 pub use response::{
     LinuxProcessControlOps, ParsedLiveProcStat, ParsedLiveProcStatus, parse_live_proc_stat,
     parse_live_proc_status,
+};
+pub use systemd::{
+    ProcessNetworkSocketAudit, SdNotifyClient, SelinuxRuntimeMode, audit_process_inet_sockets,
+    install_shutdown_signal_handlers, probe_selinux_from_root, probe_selinux_runtime_mode,
+    reset_shutdown_flag, shutdown_requested,
 };
 
 use std::fs;
@@ -77,6 +88,7 @@ pub struct PlatformCapabilities {
     pub arch: &'static str,
     pub btf_vmlinux_present: bool,
     pub lockdown_mode: String,
+    pub selinux_mode: String,
     pub fanotify_feature_compiled: bool,
     pub ebpf_feature_compiled: bool,
     pub btrfs_feature_compiled: bool,
@@ -93,6 +105,7 @@ pub struct PlatformCapabilities {
 pub fn probe_platform_capabilities() -> PlatformCapabilities {
     let btf_present = Path::new("/sys/kernel/btf/vmlinux").is_file();
     let lockdown_mode = read_lockdown_mode();
+    let selinux_mode = probe_selinux_runtime_mode().as_str().to_owned();
 
     let fanotify_compiled = cfg!(feature = "fanotify");
     let ebpf_compiled = cfg!(feature = "ebpf");
@@ -131,6 +144,7 @@ pub fn probe_platform_capabilities() -> PlatformCapabilities {
         arch: std::env::consts::ARCH,
         btf_vmlinux_present: btf_present,
         lockdown_mode,
+        selinux_mode,
         fanotify_feature_compiled: fanotify_compiled,
         ebpf_feature_compiled: ebpf_compiled,
         btrfs_feature_compiled: btrfs_compiled,

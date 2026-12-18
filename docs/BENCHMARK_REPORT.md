@@ -1,8 +1,59 @@
-# CyroWall — Benchmark Raporu (Faz 02, Faz 04, Faz 05, Faz 06, Faz 07, Faz 08 & Faz 09)
+# CyroWall — Benchmark Raporu (Faz 02 – Faz 13)
 
-**Son güncelleme:** 2026-12-16  
-**Hedef ortam (Ölçülen):** Fedora Linux 45 KDE Plasma sandbox, çekirdek `7.3.8-300.fc45.x86_64`, `tmpfs` (`/tmp/*`), `uid=1000` (ayrıcalıksız), mod **`OBSERVE` / `ALERT_ONLY`** (Faz 07 opt-in sandbox `SUSPEND`; Faz 08 eBPF kapalı vs açık; Faz 09 asenkron Btrfs snapshot kritik yol bloklamama & masaüstü G/Ç gecikme etkisi).  
-**Referans VM durumu:** Ayrıcalıklı Fedora VM benchmark, canlı BPF verifier ve loopback Btrfs disk koşusu henüz yapılmadı (`02-TEKNIK-FIZIBILITE/poc/vm/run_vm_pocs.sh`, `scripts/run_vm_ebpf_matrix.sh`, `scripts/run_vm_btrfs_tests.sh`).
+**Son güncelleme:** 2026-12-18  
+**Hedef ortam (Ölçülen):** Fedora Linux 45 KDE Plasma sandbox, çekirdek `7.3.8-300.fc45.x86_64`, `tmpfs` (`/tmp/*`), `uid=1000` (ayrıcalıksız), modlar `OBSERVE` / `ALERT_ONLY` / opt-in sandbox `SUSPEND`.  
+**Referans VM durumu:** Ayrıcalıklı Fedora Workstation VM benchmark'ı, 24 saat sürekli soak, canlı `systemd-run` cgroup v2 `CPUQuota=25%` testi, canlı BPF verifier, SELinux `Enforcing` ve loopback Btrfs NVMe G/Ç koşusu `VM-Pending` (`scripts/run_vm_soak_24h.sh`, `02-TEKNIK-FIZIBILITE/poc/vm/run_vm_pocs.sh`, `scripts/run_vm_ebpf_matrix.sh`, `scripts/run_vm_btrfs_tests.sh`).
+
+---
+
+## 0A. Faz 13 `systemd` Kaynak Kontrolü Doğrulama Benchmark'ı (1 warmup + 5 koşu)
+
+> **Komut:** `cargo run --release --locked -p cyrowall-platform --example phase13_resource_bench`  
+> **Ayarlanan `cyrowalld.service` limitleri:** `MemoryHigh=40M`, `MemoryMax=64M`, `CPUWeight=80`, `CPUQuota=25%`, `IOWeight=50`, `Nice=0`, `TasksMax=32`, `LimitNOFILE=4096` (`cyrowall-agent.service`: `MemoryHigh=16M`, `MemoryMax=24M`, `CPUWeight=50`, `CPUQuota=10%`, `IOWeight=30`, `Nice=5`, `TasksMax=16`).
+
+| Senaryo (`50.000` olay × 5 koşu) | Gecikme (`p50 / p95 / p99`, medyan) | Medyan Hız (`events/s`) | Tepe RSS (`VmHWM` vs `64 MiB`) | İş Parçacığı (`vs TasksMax=32`) | Açık FD (`vs 4096`) | Kayıp (`drops`) | Durum |
+|---|---|---|---|---|---|---|---|
+| **Kararlı akış (`steady_50k_64pids`)** | `523 / 609 / 660 ns` | `1.556.556` | `3.132 KiB (~3.1 MiB)` | `1` | `6` | `0` | **Karşılandı (sandbox)** |
+| **PID seli (`burst_50k_10000pids_cap2048`)** | `771 / 880 / 984 ns` | `1.087.832` | `13.684 KiB (~13.4 MiB)` | `1` | `6` | `0` | **Karşılandı (sandbox)** |
+
+> **Sınırlama:** Sandbox ortamında cgroup v2 `systemd-run` kısıtları uygulanmadığı için bu ölçüm bellek/iş parçacığı/FD tavanları ve sıcak yol gecikmesini süreç düzeyinde doğrular; canlı `CPUQuota=25%` + `IOWeight=50` cgroup v2 doğrulaması temiz Fedora VM koşusunda (`VM-Pending`) yürütülecektir.
+
+---
+
+## 0. Faz 12 Ana Değer Metrikleri — `files-lost-before-stop` ve Kaynak Atfı Doğruluğu (1 warmup + 5 koşu)
+
+> **Komut:** `cargo run --release --offline -p cyrowall-platform --features fanotify --example phase12_hardening_bench`  
+> **Not:** `files-lost-before-stop` ve `source-attribution-accuracy` CyroWall'un birincil ürün değer metrikleridir (`docs/SUCCESS_METRICS.md` §1). Sıfır veri kaybı iddia edilmez.
+
+### 0.1 Birincil Metrik #1 — Saldırı Başına Kaybedilen Dosya (`files-lost-before-stop`, canlı `pidfd SIGSTOP`)
+
+| Senaryo & Sentetik Yazma Hızı | İlk Olay → Durdurma (`min / p50 / max`) | `files-lost-before-stop` (`min / p50 / max`) | Olay Kaybı (`drops`) | Bütçe (`SUCCESS_METRICS.md`) |
+|---|---|---|---|---|
+| **Canary tetiklemeli — `50 dosya/s`** | `42.04 / 42.20 / 42.81 ms` | **`3 / 3 / 3`** | `0` | **Karşılandı (`≤ 5`, sandbox)** |
+| **Canary tetiklemeli — `200 dosya/s`** | `11.32 / 11.66 / 12.44 ms` | **`3 / 3 / 3`** | `0` | **Karşılandı (`≤ 5`, sandbox)** |
+| **Canary tetiklemeli — `500 dosya/s`** | `5.01 / 5.08 / 5.11 ms` | **`3 / 3 / 3`** | `0` | **Karşılandı (`≤ 5`, sandbox)** |
+| **Canary'den kaçınan — `50 dosya/s`** | `287.74 / 305.75 / 344.94 ms` | **`15 / 16 / 18`** | `0` | **Karşılandı (`≤ 25`, sandbox)** |
+| **Canary'den kaçınan — `200 dosya/s`** | `79.99 / 90.90 / 95.55 ms` | **`16 / 18 / 19`** | `0` | **Karşılandı (`≤ 25`, sandbox)** |
+| **Canary'den kaçınan — `500 dosya/s`** | `30.87 / 32.59 / 43.04 ms` | **`14 / 15 / 20`** | `0` | **Karşılandı (`≤ 25`, sandbox)** |
+
+### 0.2 Birincil Metrik #2 — Kaynak Atfı Doğruluğu (`source-attribution-accuracy`) ve Yanlış Atıf Oranı
+
+| Metrik | Kapsam (8-senaryo matris + canlı `/proc`) | Ölçülen Sonuç | Hedef (`SUCCESS_METRICS.md` §1) |
+|---|---|---|---|
+| **Doğru atıf / uygun güven düzeyi** | Normal host ikilisi, sahte `comm` (`prctl`), silinmiş exe, `memfd:` exe, Python yorumlayıcı, Flatpak ad alanı, PID reuse, hızlı çıkış | **`8/8 (%100,0)`** *(+ canlı `/proc` spoof & Python testi geçti)* | **Karşılandı (sandbox)** |
+| **Yanlış meşru sürece atıf (`false_attribution_rate`)** | Sahte `comm="systemd"`, PID reuse (`/usr/bin/kate`), çıkmış süreç | **`0/8 (%0,0)`** *(belirsizlikte `unknown`)* | **Karşılandı (`%0` hedefi)** |
+
+### 0.3 Faz 12 Sistem Performansı, Kaynak Baskısı, FP/FN ve Hızlandırılmış Soak (1 warmup + 5 koşu)
+
+| Senaryo | Girdi / Akış | Hız / Gecikme (`p50 / p95 / p99`) | CPU / `VmRSS` / `VmHWM` / FD | Kayıp / FP-FN | Bütçe Durumu |
+|---|---|---|---|---|---|
+| **Boşta (`LinuxFanotifyObserver`)** | `5 × 500 ms` boş yoklama | — | `max_cpu_ticks = 0` (`~0.00%`), `VmRSS = 3.70 MiB`, `FDs = 7` | `drops = 0` | **Karşılandı (sandbox; uzun VM koşusu `VM-Pending`)** |
+| **Kararlı akış (`steady_10k_64pid`)** | `10.000` olay × `5`, `64` PID | `857k–1.029k olay/s`; `0.79–0.96 / 0.90–1.10 / 1.29–1.66 µs` | `cpu_ticks = 1`, `VmHWM = 4.10 MiB` | `drops = 0`, `evict = 0` | **Karşılandı (`p95 ≤ 1 ms`, `≥ 2k eps`)** |
+| **PID seli (`flood_50k_10kpid`)** | `50.000` olay × `5`, `10.000` benzersiz PID | `743k–884k olay/s`; `0.97–1.12 / 1.09–1.38 / 1.22–2.16 µs` | `cpu_ticks = 5–6`, `VmHWM = 14.76 MiB` (tavan sabit) | `drops = 0`, `evict = 47.952` | **Karşılandı (`RSS ≤ 40 MiB`)** |
+| **Kaynak baskısı yok (taban)** | `5.000` tespit + `128×4 KiB` ön plan masaüstü G/Ç × `5` | Tespit `p95 = 0.76–0.84 µs`, `p99 = 0.81–1.11 µs`; Ön plan G/Ç `p95 = 40.82–54.17 µs` | `VmRSS = 15.45 MiB` | `drops = 0` | **Ölçüldü (taban)** |
+| **Eşzamanlı CPU+G/Ç baskısı altında** | Aynı iş + 2 yoğun arka plan işçisi × `5` | Tespit `p95 = 0.68–1.01 µs`, `p99 = 0.78–1.13 µs`; Ön plan G/Ç `p95 = 38.68–71.74 µs` | `VmRSS = 15.60 MiB` | `drops = 0` *(sıfır açlık)* | **Karşılandı (sandbox; `systemd-run` cgroup v2 `VM-Pending`)** |
+| **Hızlandırılmış soak (`250.000` olay)** | `5 dönem × 50.000` olay, `20k` PID, `2k` cgroup | Dönem 1→5: `p95 = 2.40 → 2.33 µs`, `p99 = 2.83 → 2.61 µs` | **`VmRSS = 17.316 → 17.316 KiB` (`0 KiB` artış)**, `FDs = 6 → 6` (`0` sızıntı) | `procs = 2048/2048`, `groups = 256/256` | **Karşılandı (sandbox hızlandırılmış; 24 saat VM soak `VM-Pending`)** |
+| **Sentetik FP/FN matrisi (`16` fixture)** | `8` FP (yedek, Git/IDE, dnf, ffmpeg, tar, SQLite WAL, gpg, tek-entropi) + `6` FN + `2` kapı | Deterministik (`run1 == run2`) | — | **FP `SUSPEND`: `0/8` (`0/8` High)**; **Saldırı tespiti: `6/6`** | **Karşılandı (sentetik)** |
 
 ---
 
@@ -107,10 +158,20 @@
 | **`FAN_OPEN_PERM` p95 / stall gecikmesi** | ADR-008 ile sınırlı | — *(`CAP_SYS_ADMIN` gerekir)* | **Ölçülmedi (VM-Pending)** |
 | **Saldırı başına kaybedilen dosya (`files-lost-before-stop`)** | Canary `≤ 5`, canary'siz `≤ 25` *(hipotez)* | Faz 07 sandbox (`~500 dosya/s` sentetik yazıcı, 5 koşu): **Canary `3/3/3`**, **Canary'siz `14/16/20`** (`detect->stop`: `5.30 ms` / `38.81 ms`, `drops=0`) | **Karşılandı (sandbox; VM doğrulaması Faz 12'de)** |
 | **Faz 10 yerel IPC (`SO_PEERCRED` + JSON v1 gidiş-dönüş)** | Etkileşimli CLI/ajan `≤ 5 ms` | `ipc_ux_bench` (500 yineleme, release): p50 **`373.42 µs`**, p95 **`533.25 µs`**, p99 **`622.48 µs`**, max `1.72 ms`; bildirim biçimlendirme (5.000 yineleme): p50 **`1.65 µs`**, p95 **`2.04 µs`**, p99 **`2.28 µs`**. Sıcak yol (`fanotify` → risk skoru) etkilenmedi (IPC ayrı döngü/bağlantıdadır). | **Karşılandı (sandbox; canlı D-Bus/polkit oturumu `VM-Pending`)** |
+| **Faz 11 yerel açıklayıcı & token bütçesi (`llm_explainer_bench`, 5 koşu, `Linux 7.3.8-300.fc45`, `i7-13620H`)** | Giriş `≤ 1.024` token, çıkış `≤ 256` token, isteğe bağlı (on-demand), sıcak yol etkisi `0` | Deterministik şablon (`0` token, `n=5000`): p50 **`45.3–46.9 µs`**, p95 **`50.0–56.5 µs`**, p99 **`57.0–66.8 µs`**; özet sıkıştırma+redaksiyon+istem (`24→6` kanıt): p50 **`58.5–61.4 µs`**, p95 **`62.5–64.6 µs`**, giriş tokenı tipik **`686/1024`**, yoğun **`789/1024`**; önbellek isabeti (`digest_hash`, `llm_invocations=1`): p50 **`11.1–11.7 µs`**, p95 **`15.4–19.0 µs`**; çevrimdışı alt süreç adaptör yükü (yerel sentetik runner, GGUF ağırlıkları hariç, `n=40`): p50 **`10.60–10.65 ms`**, p95 **`10.71–10.83 ms`**, çıkış **`38/256` token**; süreç `VmRSS=3.08–3.25 MiB`. Sıcak yol etkilenmedi. | **Karşılandı (token/adaptör/şablon doğrulandı; gerçek GGUF ağırlık çıkarımı `VM-Pending`)** |
 | **Yanlış pozitif / negatif (FP/FN)** | 0 otomatik `SUSPEND` FP | Faz 06 sentetik paket: `0/7` FP (`CRITICAL`/`action_eligible`), `5/5` saldırı tespiti, `2/2` güvenlik kapısı *(canlı iş yükü paketi Faz 12'de)* | **Sentetik paket doğrulandı (Faz 12 canlı VM devam)** |
 
 ## 4. Çalıştırılan Komutlar
 ```bash
+# Faz 12 Ana değer metrikleri (files-lost-before-stop, atıf doğruluğu), kaynak baskısı, FP/FN ve hızlandırılmış soak (1 warmup + 5 koşu)
+cargo run --release --offline -p cyrowall-platform --features fanotify --example phase12_hardening_bench
+
+# Faz 12 VM 24 saat soak + systemd cgroup v2 kaynak sınırı + SELinux Enforcing betiği (VM-Pending)
+sudo ./scripts/run_vm_soak_24h.sh 24
+
+# Faz 11 Yerel açıklayıcı, token bütçesi ve çevrimdışı alt süreç adaptörü benchmark'ı (5 koşu)
+cargo run --release --offline -p cyrowall-platform --example llm_explainer_bench
+
 # Faz 10 Yerel Unix socket IPC ve bildirim biçimlendirme benchmark'ı
 cargo run --release --offline -p cyrowall-platform --example ipc_ux_bench
 
@@ -142,4 +203,5 @@ python3 02-TEKNIK-FIZIBILITE/poc/poc_attribution_bench.py
 ## 5. Sınırlılıklar
 - Ölçümler **bare-metal/VM `btrfs` veya `ext4` yerine `tmpfs`** üzerinde ve ayrıcalıksız `FAN_MARK_INODE` ile yapılmıştır; gerçek disk G/Ç'si, `name_to_handle_at(2)` ve `FAN_MARK_FILESYSTEM` maliyeti Fedora VM koşusunda (`run_vm_pocs.sh`) yeniden doğrulanacaktır.
 - `poc_fanotify_unpriv` içindeki `cpu=35.2%–37.0%` değeri, tek süreçte hem **dosya üreten sentetik yazıcıyı** (`open/write/close/unlink`) hem **okuyucuyu** birlikte çalıştırdığı için yalnızca daemon CPU'su değildir; ayrı süreçli daemon CPU ölçümü VM benchmark'ında ayrıştırılacaktır.
+- Faz 11 `llm_explainer_bench` alt süreç gecikmesi (`~10.6 ms`) CyroWall'un çevrimdışı süreç başlatma, ortam temizleme, `stdin`/`stdout` borulama ve çıktı doğrulama yükünü ölçer; çok gigabaytlık gerçek GGUF model ağırlığı (`Qwen2.5-1.5B`/`SmolLM2-1.7B`) ile soğuk başlatma ve çıkarım gecikmesi Fedora Workstation VM koşusunda ayrıca ölçülecektir (`VM-Pending`).
 - Bu sonuçlara dayanarak ürünün "düşük kaynaklı" veya "tam performanslı" olduğu iddia edilmez; `docs/SUCCESS_METRICS.md` bütçeleri VM koşusuna kadar **kısmen doğrulanmış hipotez** olarak kalır.
