@@ -1,4 +1,4 @@
-"""Minimal typography, spacing, border, and semantic status tokens for CyroWall UI."""
+"""Typography, spacing, border, and semantic status tokens for CyroWall UI."""
 
 from __future__ import annotations
 
@@ -18,18 +18,18 @@ class ThemeMode(Enum):
 
 @dataclass(frozen=True)
 class DesignTokens:
-    space_xs: int = 4
-    space_sm: int = 8
-    space_md: int = 12
-    space_lg: int = 16
-    space_xl: int = 20
-    radius_sm: int = 4
-    radius_md: int = 6
-    font_caption_px: int = 11
+    space_xs: int = 6
+    space_sm: int = 10
+    space_md: int = 14
+    space_lg: int = 20
+    space_xl: int = 24
+    radius_sm: int = 6
+    radius_md: int = 10
+    font_caption_px: int = 12
     font_body_px: int = 13
-    font_section_px: int = 14
-    font_title_px: int = 16
-    font_heading_px: int = 18
+    font_section_px: int = 15
+    font_title_px: int = 18
+    font_heading_px: int = 21
 
 
 DESIGN_TOKENS = DesignTokens()
@@ -64,57 +64,57 @@ class ThemePalette:
 
 
 LIGHT_PALETTE = ThemePalette(
-    window_bg="#F6F7F9",
+    window_bg="#F3F5F9",
     surface_bg="#FFFFFF",
-    rail_bg="#EEF1F5",
-    border="#CBD2DB",
-    text_primary="#141922",
-    text_secondary="#4A5568",
+    rail_bg="#EAEFF6",
+    border="#CBD5E1",
+    text_primary="#0F172A",
+    text_secondary="#475569",
     accent="#1B5EC9",
     accent_bg="#E6F0FF",
     focus_ring="#1B5EC9",
-    healthy_fg="#115E38",
-    healthy_bg="#E7F7EE",
+    healthy_fg="#0F5132",
+    healthy_bg="#E8F7EE",
     healthy_border="#7AC59B",
-    degraded_fg="#7C4A03",
-    degraded_bg="#FFF5E0",
+    degraded_fg="#7A4400",
+    degraded_bg="#FFF5DF",
     degraded_border="#E5B55C",
-    warning_fg="#7C4A03",
-    warning_bg="#FFF5E0",
+    warning_fg="#7A4400",
+    warning_bg="#FFF5DF",
     warning_border="#E5B55C",
     danger_fg="#8F1D1D",
     danger_bg="#FDECEC",
     danger_border="#E38D8D",
-    neutral_fg="#2D3748",
+    neutral_fg="#1E293B",
     neutral_bg="#EDF2F7",
-    neutral_border="#CBD5E0",
+    neutral_border="#CBD5E1",
 )
 
 DARK_PALETTE = ThemePalette(
-    window_bg="#141820",
-    surface_bg="#1C222D",
-    rail_bg="#171C26",
-    border="#313A4B",
+    window_bg="#0F141C",
+    surface_bg="#171E29",
+    rail_bg="#121822",
+    border="#2A3547",
     text_primary="#F1F5F9",
-    text_secondary="#A8B3C5",
+    text_secondary="#9FB0C7",
     accent="#6EA8FE",
-    accent_bg="#1E2F4A",
+    accent_bg="#1B2E4B",
     focus_ring="#7BB4FF",
     healthy_fg="#86EFAC",
-    healthy_bg="#132E22",
-    healthy_border="#2F6F4E",
+    healthy_bg="#122C20",
+    healthy_border="#2B6A4B",
     degraded_fg="#FCD34D",
-    degraded_bg="#332610",
+    degraded_bg="#30240E",
     degraded_border="#8A6320",
     warning_fg="#FCD34D",
-    warning_bg="#332610",
+    warning_bg="#30240E",
     warning_border="#8A6320",
     danger_fg="#FCA5A5",
-    danger_bg="#3A181C",
+    danger_bg="#38171C",
     danger_border="#943B43",
-    neutral_fg="#D6DFEC",
-    neutral_bg="#232B38",
-    neutral_border="#3E495E",
+    neutral_fg="#D8E2F0",
+    neutral_bg="#202938",
+    neutral_border="#3A475D",
 )
 
 
@@ -139,10 +139,26 @@ def resolve_palette(mode: ThemeMode) -> ThemePalette:
 def build_stylesheet(palette: ThemePalette) -> str:
     t = DESIGN_TOKENS
     return f"""
-QMainWindow, QWidget#CentralRoot {{
+QWidget {{
+    color: {palette.text_primary};
+    font-size: {t.font_body_px}px;
+}}
+QMainWindow, QDialog, QWidget#CentralRoot, QWidget#ScrollContent {{
     background-color: {palette.window_bg};
     color: {palette.text_primary};
     font-size: {t.font_body_px}px;
+}}
+QLabel {{
+    color: {palette.text_primary};
+    background-color: transparent;
+}}
+QToolTip {{
+    background-color: {palette.surface_bg};
+    color: {palette.text_primary};
+    border: 1px solid {palette.border};
+    border-radius: {t.radius_sm}px;
+    padding: 6px 10px;
+    font-size: {t.font_caption_px}px;
 }}
 QFrame#TopHeaderBar {{
     background-color: {palette.surface_bg};
@@ -153,14 +169,25 @@ QLabel#AppTitleLabel {{
     font-size: {t.font_title_px}px;
     font-weight: 700;
 }}
+QLabel#AppSubtitleLabel {{
+    color: {palette.text_secondary};
+    font-size: {t.font_caption_px}px;
+}}
 QFrame#NavRailFrame {{
     background-color: {palette.rail_bg};
     border-right: 1px solid {palette.border};
 }}
+QFrame#NavDivider, QFrame#SectionDivider {{
+    background-color: {palette.border};
+    max-height: 1px;
+    min-height: 1px;
+    border: none;
+}}
 QLabel#NavSectionHeading {{
     color: {palette.text_secondary};
-    font-size: {t.font_caption_px}px;
-    font-weight: 600;
+    font-size: {t.font_caption_px - 1}px;
+    font-weight: 700;
+    padding: 2px 6px;
 }}
 QListWidget#NavList {{
     background-color: transparent;
@@ -169,10 +196,11 @@ QListWidget#NavList {{
 }}
 QListWidget#NavList::item {{
     color: {palette.text_primary};
-    padding: 9px 10px;
+    padding: 11px 12px;
     margin: 2px 0px;
     border-radius: {t.radius_sm}px;
     border: 1px solid transparent;
+    font-size: {t.font_body_px + 1}px;
 }}
 QListWidget#NavList::item:hover {{
     background-color: {palette.surface_bg};
@@ -181,17 +209,34 @@ QListWidget#NavList::item:hover {{
 QListWidget#NavList::item:selected {{
     background-color: {palette.accent_bg};
     color: {palette.accent};
-    font-weight: 600;
+    font-weight: 700;
     border: 1px solid {palette.accent};
 }}
 QListWidget#NavList:focus {{
     border: 2px solid {palette.focus_ring};
     border-radius: {t.radius_sm}px;
 }}
-QFrame#SurfaceCard, QFrame#StateCard, QFrame#KpiCard {{
+QFrame#SurfaceCard, QFrame#StateCard, QFrame#KpiCard, QFrame#ModeOptionCard, QFrame#CliCommandCard {{
     background-color: {palette.surface_bg};
     border: 1px solid {palette.border};
     border-radius: {t.radius_md}px;
+}}
+QFrame#KpiCard[clickable="true"]:hover {{
+    border: 1px solid {palette.accent};
+}}
+QFrame#ModeOptionCard {{
+    background-color: {palette.window_bg};
+    border: 1px solid {palette.border};
+    border-radius: {t.radius_sm}px;
+}}
+QFrame#ModeOptionCard[selected="true"] {{
+    background-color: {palette.accent_bg};
+    border: 1px solid {palette.accent};
+}}
+QFrame#CliCommandCard {{
+    background-color: {palette.neutral_bg};
+    border: 1px solid {palette.neutral_border};
+    border-radius: {t.radius_sm}px;
 }}
 QFrame#StateCard[severity="healthy"], QFrame#KpiCard[severity="healthy"] {{
     background-color: {palette.healthy_bg};
@@ -206,20 +251,49 @@ QFrame#StateCard[severity="danger"], QFrame#KpiCard[severity="danger"] {{
     background-color: {palette.danger_bg};
     border: 1px solid {palette.danger_border};
 }}
+QFrame#StateCard[severity="neutral"], QFrame#KpiCard[severity="neutral"] {{
+    background-color: {palette.neutral_bg};
+    border: 1px solid {palette.neutral_border};
+}}
 QFrame#DemoBanner {{
     background-color: {palette.warning_bg};
-    border: 2px solid {palette.warning_border};
+    border: 1px solid {palette.warning_border};
     border-radius: {t.radius_sm}px;
+}}
+QFrame#QuickGuideCard {{
+    background-color: {palette.accent_bg};
+    border: 1px solid {palette.accent};
+    border-radius: {t.radius_md}px;
 }}
 QLabel#KpiTitleLabel {{
     color: {palette.text_secondary};
-    font-size: {t.font_caption_px}px;
+    font-size: {t.font_caption_px - 1}px;
     font-weight: 700;
 }}
 QLabel#KpiValueLabel {{
     color: {palette.text_primary};
     font-size: {t.font_title_px}px;
     font-weight: 700;
+}}
+QLabel#KpiActionHint {{
+    color: {palette.accent};
+    font-size: {t.font_caption_px}px;
+    font-weight: 600;
+}}
+QLabel#FieldKeyLabel {{
+    color: {palette.text_secondary};
+    font-size: {t.font_body_px}px;
+    font-weight: 600;
+}}
+QLabel#FieldValueLabel {{
+    color: {palette.text_primary};
+    font-size: {t.font_body_px}px;
+}}
+QLabel#CodeTextLabel {{
+    color: {palette.text_primary};
+    font-family: monospace;
+    font-size: {t.font_body_px}px;
+    font-weight: 600;
 }}
 QTableView, QTableView#RecentEventsTable, QTableView#AlertsTable,
 QTableView#EventsTable, QTableView#RecoveryTargetsTable, QTableView#SnapshotNoticesTable {{
@@ -231,44 +305,79 @@ QTableView#EventsTable, QTableView#RecoveryTargetsTable, QTableView#SnapshotNoti
     gridline-color: {palette.border};
     selection-background-color: {palette.accent_bg};
     selection-color: {palette.accent};
+    outline: none;
+}}
+QTableView::item {{
+    padding: 6px 10px;
+    border: none;
+}}
+QTableView::item:selected {{
+    background-color: {palette.accent_bg};
+    color: {palette.accent};
 }}
 QTableView:focus, QTableView#RecentEventsTable:focus, QTableView#AlertsTable:focus,
 QTableView#EventsTable:focus, QTableView#RecoveryTargetsTable:focus, QTableView#SnapshotNoticesTable:focus {{
     border: 2px solid {palette.focus_ring};
 }}
-QLineEdit, QPlainTextEdit, QPlainTextEdit#PlainNoteInput {{
-    background-color: {palette.surface_bg};
-    color: {palette.text_primary};
-    border: 1px solid {palette.border};
-    border-radius: {t.radius_sm}px;
-    padding: 5px 8px;
-}}
-QLineEdit:focus, QPlainTextEdit:focus, QPlainTextEdit#PlainNoteInput:focus {{
-    border: 2px solid {palette.focus_ring};
-}}
-QCheckBox {{
-    color: {palette.text_primary};
-    spacing: 6px;
-}}
-QCheckBox:focus {{
-    border: 1px solid {palette.focus_ring};
-    border-radius: {t.radius_sm}px;
-}}
-QSplitter::handle {{
-    background-color: {palette.border};
-    width: 2px;
+QHeaderView {{
+    background-color: {palette.rail_bg};
+    border: none;
 }}
 QHeaderView::section {{
     background-color: {palette.rail_bg};
     color: {palette.text_secondary};
     border: none;
     border-bottom: 1px solid {palette.border};
-    padding: 6px 8px;
+    border-right: 1px solid {palette.border};
+    padding: 8px 10px;
     font-size: {t.font_caption_px}px;
-    font-weight: 600;
+    font-weight: 700;
+    min-height: 22px;
+}}
+QHeaderView::section:last {{
+    border-right: none;
+}}
+QLineEdit, QPlainTextEdit, QPlainTextEdit#PlainNoteInput {{
+    background-color: {palette.window_bg};
+    color: {palette.text_primary};
+    border: 1px solid {palette.border};
+    border-radius: {t.radius_sm}px;
+    padding: 7px 10px;
+    selection-background-color: {palette.accent_bg};
+    selection-color: {palette.accent};
+}}
+QLineEdit:focus, QPlainTextEdit:focus, QPlainTextEdit#PlainNoteInput:focus {{
+    border: 2px solid {palette.focus_ring};
+}}
+QCheckBox, QRadioButton {{
+    color: {palette.text_primary};
+    background-color: transparent;
+    spacing: 8px;
+    font-size: {t.font_body_px}px;
+    padding: 2px 0px;
+}}
+QRadioButton#ModeRadio {{
+    font-size: {t.font_body_px + 1}px;
+    font-weight: 700;
+}}
+QCheckBox:disabled, QRadioButton:disabled {{
+    color: {palette.text_secondary};
+}}
+QCheckBox:focus, QRadioButton:focus {{
+    border: 1px solid {palette.focus_ring};
+    border-radius: {t.radius_sm}px;
+}}
+QSplitter::handle {{
+    background-color: transparent;
+    width: 8px;
+    height: 8px;
+}}
+QSplitter::handle:hover {{
+    background-color: {palette.border};
+    border-radius: 3px;
 }}
 QFrame#NotificationBanner {{
-    border-radius: {t.radius_sm}px;
+    border-radius: {t.radius_md}px;
     border: 1px solid {palette.neutral_border};
     background-color: {palette.neutral_bg};
 }}
@@ -292,7 +401,7 @@ QLabel#PageHeading {{
 QLabel#SectionTitle {{
     color: {palette.text_primary};
     font-size: {t.font_section_px}px;
-    font-weight: 600;
+    font-weight: 700;
 }}
 QLabel#MutedCaption {{
     color: {palette.text_secondary};
@@ -300,9 +409,9 @@ QLabel#MutedCaption {{
 }}
 QLabel#StatusBadge, QPushButton#StatusBadgeButton {{
     border-radius: {t.radius_sm}px;
-    padding: 4px 10px;
-    font-size: {t.font_caption_px + 1}px;
-    font-weight: 600;
+    padding: 5px 11px;
+    font-size: {t.font_caption_px}px;
+    font-weight: 700;
     border: 1px solid {palette.neutral_border};
     background-color: {palette.neutral_bg};
     color: {palette.neutral_fg};
@@ -328,8 +437,25 @@ QPushButton {{
     color: {palette.text_primary};
     border: 1px solid {palette.border};
     border-radius: {t.radius_sm}px;
-    padding: 5px 12px;
-    font-weight: 500;
+    padding: 7px 14px;
+    font-weight: 600;
+    min-height: 20px;
+}}
+QPushButton#PrimaryButton {{
+    background-color: {palette.accent_bg};
+    color: {palette.accent};
+    border: 1px solid {palette.accent};
+    font-weight: 700;
+}}
+QPushButton#PrimaryButton:hover {{
+    border: 2px solid {palette.focus_ring};
+    padding: 6px 13px;
+}}
+QPushButton#DangerButton {{
+    background-color: {palette.danger_bg};
+    color: {palette.danger_fg};
+    border: 1px solid {palette.danger_border};
+    font-weight: 700;
 }}
 QPushButton:disabled {{
     background-color: {palette.neutral_bg};
@@ -344,21 +470,71 @@ QPushButton:focus, QComboBox:focus {{
     outline: none;
 }}
 QComboBox {{
-    background-color: {palette.surface_bg};
+    background-color: {palette.window_bg};
     color: {palette.text_primary};
     border: 1px solid {palette.border};
     border-radius: {t.radius_sm}px;
-    padding: 4px 10px;
+    padding: 6px 12px;
+    min-height: 20px;
+}}
+QComboBox QAbstractItemView {{
+    background-color: {palette.surface_bg};
+    color: {palette.text_primary};
+    border: 1px solid {palette.border};
+    selection-background-color: {palette.accent_bg};
+    selection-color: {palette.accent};
+    padding: 4px;
+    outline: none;
 }}
 QScrollArea {{
     border: none;
     background-color: transparent;
+}}
+QScrollArea > QWidget > QWidget {{
+    background-color: transparent;
+}}
+QScrollBar:vertical {{
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}}
+QScrollBar::handle:vertical {{
+    background: {palette.border};
+    border-radius: 4px;
+    min-height: 28px;
+}}
+QScrollBar::handle:vertical:hover {{
+    background: {palette.text_secondary};
+}}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    background: transparent;
+    height: 0px;
+}}
+QScrollBar:horizontal {{
+    background: transparent;
+    height: 10px;
+    margin: 2px;
+}}
+QScrollBar::handle:horizontal {{
+    background: {palette.border};
+    border-radius: 4px;
+    min-width: 28px;
+}}
+QScrollBar::handle:horizontal:hover {{
+    background: {palette.text_secondary};
+}}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+    background: transparent;
+    width: 0px;
 }}
 QStatusBar {{
     background-color: {palette.surface_bg};
     color: {palette.text_secondary};
     border-top: 1px solid {palette.border};
     font-size: {t.font_caption_px}px;
+    padding: 2px 10px;
 }}
 """
 

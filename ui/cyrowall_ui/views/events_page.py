@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -60,7 +59,12 @@ from cyrowall_ui.viewmodels.events import (
     SeverityFilter,
     build_redacted_export_payload,
 )
-from cyrowall_ui.views.widgets import _repolish, make_plain_label
+from cyrowall_ui.views.widgets import (
+    KeyValueGrid,
+    _repolish,
+    configure_scroll_area,
+    make_plain_label,
+)
 
 _EVENTS_TABLE_HEADERS: tuple[str, ...] = (
     "Zaman",
@@ -124,8 +128,8 @@ class EventsTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if (
-            orientation is Qt.Orientation.Horizontal
-            and role is Qt.ItemDataRole.DisplayRole
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.DisplayRole
             and 0 <= section < len(_EVENTS_TABLE_HEADERS)
         ):
             return _EVENTS_TABLE_HEADERS[section]
@@ -426,24 +430,39 @@ class EventsPage(QWidget):
         tc_layout.addWidget(self._telemetry_detail)
         root.addWidget(self._telemetry_card)
 
-        # Filter bar card (Date, Severity, Root, PlainText Search)
+        # Filter bar card (Two-row spacious layout: Search + Reset on top, dropdowns cleanly below)
         filter_card = QFrame(self)
         filter_card.setObjectName("SurfaceCard")
         filter_outer = QVBoxLayout(filter_card)
         filter_outer.setContentsMargins(
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_sm,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_sm,
+            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_md,
         )
-        filter_outer.setSpacing(DESIGN_TOKENS.space_xs)
+        filter_outer.setSpacing(DESIGN_TOKENS.space_sm)
+
+        search_row = QHBoxLayout()
+        search_row.setSpacing(DESIGN_TOKENS.space_sm)
+        self._search_input = QLineEdit(filter_card)
+        self._search_input.setAccessibleName("Olay metin arama")
+        self._search_input.setPlaceholderText("🔍 Süreç, olay ID veya eylem ara (salt-metin)…")
+        self._search_input.textChanged.connect(self._on_filter_control_changed)
+        search_row.addWidget(self._search_input, stretch=1)
+
+        self._reset_filter_btn = QPushButton("Filtreleri Sıfırla", filter_card)
+        self._reset_filter_btn.setAccessibleName("Olay filtrelerini sıfırla")
+        self._reset_filter_btn.clicked.connect(self._on_reset_filters)
+        search_row.addWidget(self._reset_filter_btn)
+        filter_outer.addLayout(search_row)
 
         row1 = QHBoxLayout()
         row1.setSpacing(DESIGN_TOKENS.space_sm)
 
-        row1.addWidget(make_plain_label("Tarih:"))
+        row1.addWidget(make_plain_label("Tarih:", object_name="FieldKeyLabel"))
         self._date_combo = QComboBox(filter_card)
         self._date_combo.setAccessibleName("Tarih aralığı filtresi")
+        self._date_combo.setMinimumWidth(160)
         self._date_combo.addItem("Tüm tarihler", DateRangeFilter.ALL)
         self._date_combo.addItem("Son 1 saat", DateRangeFilter.LAST_1H)
         self._date_combo.addItem("Son 24 saat", DateRangeFilter.LAST_24H)
@@ -452,9 +471,11 @@ class EventsPage(QWidget):
         self._date_combo.currentIndexChanged.connect(self._on_filter_control_changed)
         row1.addWidget(self._date_combo)
 
-        row1.addWidget(make_plain_label("Önem:"))
+        row1.addSpacing(DESIGN_TOKENS.space_xs)
+        row1.addWidget(make_plain_label("Önem:", object_name="FieldKeyLabel"))
         self._severity_combo = QComboBox(filter_card)
         self._severity_combo.setAccessibleName("Önem derecesi filtresi")
+        self._severity_combo.setMinimumWidth(150)
         self._severity_combo.addItem("Tümü", SeverityFilter.ALL)
         self._severity_combo.addItem("⛔ Kritik / Askıda", SeverityFilter.CRITICAL_SUSPENDED)
         self._severity_combo.addItem("⚠ Yüksek", SeverityFilter.HIGH)
@@ -463,23 +484,15 @@ class EventsPage(QWidget):
         self._severity_combo.currentIndexChanged.connect(self._on_filter_control_changed)
         row1.addWidget(self._severity_combo)
 
-        row1.addWidget(make_plain_label("Kök:"))
+        row1.addSpacing(DESIGN_TOKENS.space_xs)
+        row1.addWidget(make_plain_label("Kök:", object_name="FieldKeyLabel"))
         self._root_combo = QComboBox(filter_card)
         self._root_combo.setAccessibleName("Korunan kök filtresi")
+        self._root_combo.setMinimumWidth(140)
         self._root_combo.addItem("Tüm kökler", "")
         self._root_combo.currentIndexChanged.connect(self._on_filter_control_changed)
         row1.addWidget(self._root_combo)
-
-        self._search_input = QLineEdit(filter_card)
-        self._search_input.setAccessibleName("Olay metin arama")
-        self._search_input.setPlaceholderText("Süreç, olay ID veya eylem ara (salt-metin)…")
-        self._search_input.textChanged.connect(self._on_filter_control_changed)
-        row1.addWidget(self._search_input, stretch=1)
-
-        self._reset_filter_btn = QPushButton("Sıfırla", filter_card)
-        self._reset_filter_btn.setAccessibleName("Olay filtrelerini sıfırla")
-        self._reset_filter_btn.clicked.connect(self._on_reset_filters)
-        row1.addWidget(self._reset_filter_btn)
+        row1.addStretch(1)
 
         filter_outer.addLayout(row1)
 
@@ -528,10 +541,10 @@ class EventsPage(QWidget):
         )
         left_layout.setSpacing(DESIGN_TOKENS.space_sm)
 
-        tbl_header = QHBoxLayout()
+        tbl_header = QVBoxLayout()
+        tbl_header.setSpacing(2)
         tbl_header.addWidget(make_plain_label("Olay Geçmişi Tablosu (Redakte)", object_name="SectionTitle"))
-        tbl_header.addStretch(1)
-        self._privacy_badge_label = make_plain_label("", object_name="MutedCaption")
+        self._privacy_badge_label = make_plain_label("", object_name="MutedCaption", word_wrap=True)
         tbl_header.addWidget(self._privacy_badge_label)
         left_layout.addLayout(tbl_header)
 
@@ -566,13 +579,15 @@ class EventsPage(QWidget):
         self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setAlternatingRowColors(True)
         self._table.setWordWrap(False)
+        self._table.setShowGrid(False)
         self._table.verticalHeader().setVisible(False)
         self._table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-        self._table.verticalHeader().setDefaultSectionSize(28)
+        self._table.verticalHeader().setDefaultSectionSize(38)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         hh = self._table.horizontalHeader()
         hh.setStretchLastSection(True)
+        hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         hh.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
@@ -584,8 +599,8 @@ class EventsPage(QWidget):
 
         # Pagination bar
         pager_row = QHBoxLayout()
-        pager_row.setSpacing(DESIGN_TOKENS.space_sm)
-        pager_row.addWidget(make_plain_label("Sayfa boyutu:"))
+        pager_row.setSpacing(DESIGN_TOKENS.space_xs)
+        pager_row.addWidget(make_plain_label("Boyut:", object_name="MutedCaption"))
         self._page_size_combo = QComboBox(left_pane)
         self._page_size_combo.setAccessibleName("Sayfa başına olay sayısı")
         for sz in VALID_PAGE_SIZES:
@@ -612,21 +627,21 @@ class EventsPage(QWidget):
 
         left_layout.addLayout(pager_row)
 
-        # Right pane: Event detail (time, strong process identity, source, detection rationale)
+        # Right pane: Event detail (wraps cleanly with zero horizontal clipping)
         right_scroll = QScrollArea(splitter)
-        right_scroll.setWidgetResizable(True)
+        right_scroll.setMinimumWidth(330)
         right_container = QWidget()
         right_layout = QVBoxLayout(right_container)
-        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setContentsMargins(2, 0, 4, 0)
         right_layout.setSpacing(DESIGN_TOKENS.space_md)
 
         self._detail_state_card = QFrame(right_container)
         self._detail_state_card.setObjectName("StateCard")
         dsc_layout = QVBoxLayout(self._detail_state_card)
         dsc_layout.setContentsMargins(
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
         )
         dsc_layout.setSpacing(DESIGN_TOKENS.space_xs)
@@ -644,16 +659,17 @@ class EventsPage(QWidget):
         # Card 1: Zaman ve Kaynak
         time_src_card = QFrame(self._detail_body)
         time_src_card.setObjectName("SurfaceCard")
-        ts_form = QFormLayout(time_src_card)
-        ts_form.setContentsMargins(
+        ts_outer = QVBoxLayout(time_src_card)
+        ts_outer.setContentsMargins(
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
         )
-        ts_form.setSpacing(DESIGN_TOKENS.space_xs)
-        ts_form.addRow(make_plain_label("Zaman ve Kaynak", object_name="SectionTitle"))
+        ts_outer.setSpacing(DESIGN_TOKENS.space_sm)
+        ts_outer.addWidget(make_plain_label("Zaman ve Kaynak", object_name="SectionTitle"))
 
+        ts_grid = KeyValueGrid(time_src_card, key_min_width=136)
         self._d_incident_id = make_plain_label("—", word_wrap=True)
         self._d_time = make_plain_label("—", word_wrap=True)
         self._d_root = make_plain_label("—", word_wrap=True)
@@ -661,37 +677,40 @@ class EventsPage(QWidget):
         self._d_files = make_plain_label("—", word_wrap=True)
         self._d_privacy = make_plain_label("", object_name="MutedCaption", word_wrap=True)
 
-        ts_form.addRow(make_plain_label("Olay ID:"), self._d_incident_id)
-        ts_form.addRow(make_plain_label("Zaman:"), self._d_time)
-        ts_form.addRow(make_plain_label("Kaynak (Korunan kök):"), self._d_root)
-        ts_form.addRow(make_plain_label("Atıf güveni:"), self._d_confidence)
-        ts_form.addRow(make_plain_label("Etkilenen dosya #:"), self._d_files)
-        ts_form.addRow(self._d_privacy)
+        ts_grid.add_row("Olay ID:", self._d_incident_id)
+        ts_grid.add_row("Zaman:", self._d_time)
+        ts_grid.add_row("Kaynak (Kök):", self._d_root)
+        ts_grid.add_row("Atıf güveni:", self._d_confidence)
+        ts_grid.add_row("Etkilenen dosya #:", self._d_files)
+        ts_outer.addWidget(ts_grid)
+        ts_outer.addWidget(self._d_privacy)
         body_layout.addWidget(time_src_card)
 
         # Card 2: Güçlü Süreç Kimliği
         proc_card = QFrame(self._detail_body)
         proc_card.setObjectName("SurfaceCard")
-        p_form = QFormLayout(proc_card)
-        p_form.setContentsMargins(
+        p_outer = QVBoxLayout(proc_card)
+        p_outer.setContentsMargins(
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
         )
-        p_form.setSpacing(DESIGN_TOKENS.space_xs)
-        p_form.addRow(make_plain_label("Güçlü Süreç Kimliği", object_name="SectionTitle"))
+        p_outer.setSpacing(DESIGN_TOKENS.space_sm)
+        p_outer.addWidget(make_plain_label("Güçlü Süreç Kimliği", object_name="SectionTitle"))
 
+        p_grid = KeyValueGrid(proc_card, key_min_width=136)
         self._d_proc_comm = make_plain_label("—", word_wrap=True)
         self._d_exe_base = make_plain_label("—", word_wrap=True)
         self._d_ownership = make_plain_label("—", word_wrap=True)
         self._d_evidence = make_plain_label("—", word_wrap=True)
 
-        p_form.addRow(make_plain_label("Süreç (comm):"), self._d_proc_comm)
-        p_form.addRow(make_plain_label("Çalıştırılabilir:"), self._d_exe_base)
-        p_form.addRow(make_plain_label("Durdurma sahipliği:"), self._d_ownership)
-        p_form.addRow(make_plain_label("Kimlik kanıtları:"), self._d_evidence)
-        p_form.addRow(
+        p_grid.add_row("Süreç (comm):", self._d_proc_comm)
+        p_grid.add_row("Çalıştırılabilir:", self._d_exe_base)
+        p_grid.add_row("Durdurma sahipliği:", self._d_ownership)
+        p_grid.add_row("Kimlik kanıtları:", self._d_evidence)
+        p_outer.addWidget(p_grid)
+        p_outer.addWidget(
             make_plain_label(
                 "PID tek başına süreç kimliği değildir; backend pidfd, start_time ve yürütülebilir parmak izini doğrular.",
                 object_name="MutedCaption",
@@ -703,35 +722,38 @@ class EventsPage(QWidget):
         # Card 3: Tespit Gerekçesi
         rationale_card = QFrame(self._detail_body)
         rationale_card.setObjectName("SurfaceCard")
-        r_form = QFormLayout(rationale_card)
-        r_form.setContentsMargins(
+        r_outer = QVBoxLayout(rationale_card)
+        r_outer.setContentsMargins(
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
         )
-        r_form.setSpacing(DESIGN_TOKENS.space_xs)
-        r_form.addRow(make_plain_label("Tespit Gerekçesi", object_name="SectionTitle"))
+        r_outer.setSpacing(DESIGN_TOKENS.space_sm)
+        r_outer.addWidget(make_plain_label("Tespit Gerekçesi", object_name="SectionTitle"))
 
+        r_grid = KeyValueGrid(rationale_card, key_min_width=136)
         self._d_action = make_plain_label("—", word_wrap=True)
         self._d_risk = make_plain_label("—", word_wrap=True)
         self._d_evasion = make_plain_label("—", word_wrap=True)
         self._d_reasons = make_plain_label("—", word_wrap=True)
 
-        r_form.addRow(make_plain_label("Eylem:"), self._d_action)
-        r_form.addRow(make_plain_label("Risk düzeyi:"), self._d_risk)
-        r_form.addRow(make_plain_label("Kaçış (self-SIGCONT):"), self._d_evasion)
-        r_form.addRow(make_plain_label("Gerekçeler:"), self._d_reasons)
+        r_grid.add_row("Eylem:", self._d_action)
+        r_grid.add_row("Risk düzeyi:", self._d_risk)
+        r_grid.add_row("Kaçış (self-SIGCONT):", self._d_evasion)
+        r_grid.add_row("Gerekçeler:", self._d_reasons)
+        r_outer.addWidget(r_grid)
         body_layout.addWidget(rationale_card)
 
         right_layout.addWidget(self._detail_body)
         right_layout.addStretch(1)
-        right_scroll.setWidget(right_container)
+        configure_scroll_area(right_scroll, right_container, disable_horizontal=True)
 
         splitter.addWidget(left_pane)
         splitter.addWidget(right_scroll)
         splitter.setStretchFactor(0, 6)
         splitter.setStretchFactor(1, 5)
+        splitter.setSizes([470, 410])
         root.addWidget(splitter, stretch=1)
 
     @property
@@ -964,6 +986,10 @@ class EventsPage(QWidget):
                 ScreenLoadState.STALE_DATA,
             )
             self._table.setVisible(show_table)
+            # Only display the state card when table is hidden or data is stale
+            self._list_state_card.setVisible(
+                (not show_table) or (vm.list_load_state is ScreenLoadState.STALE_DATA)
+            )
             if show_table and vm.selected_incident_id:
                 row_idx = self._table_model.row_index_for_incident(vm.selected_incident_id)
                 if row_idx >= 0:
@@ -990,6 +1016,9 @@ class EventsPage(QWidget):
             and bool(d.incident_id)
         )
         self._detail_body.setVisible(show_body)
+        self._detail_state_card.setVisible(
+            (not show_body) or (d.load_state is ScreenLoadState.STALE_DATA)
+        )
         if not show_body:
             return
 

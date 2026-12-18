@@ -6,10 +6,11 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QFormLayout,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cyrowall_ui.state.connection import ScreenLoadState
 from cyrowall_ui.theme.tokens import DESIGN_TOKENS, ThemeMode
 from cyrowall_ui.viewmodels.protection import NotificationPrivacyViewModel
 from cyrowall_ui.viewmodels.shell import (
@@ -37,10 +39,107 @@ def make_plain_label(
     label = QLabel()
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(word_wrap)
+    if word_wrap:
+        label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+        label.setMinimumWidth(0)
+        label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
     if object_name:
         label.setObjectName(object_name)
     label.setText(text)
     return label
+
+
+def configure_scroll_area(
+    scroll: QScrollArea,
+    content: QWidget,
+    *,
+    disable_horizontal: bool = False,
+) -> None:
+    """Applies consistent dark/light background and resize behavior to scroll containers."""
+    content.setObjectName("ScrollContent")
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    if disable_horizontal:
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setWidget(content)
+
+
+def make_divider(parent: QWidget | None = None, *, object_name: str = "SectionDivider") -> QFrame:
+    """Creates a subtle 1px horizontal divider styled by the active theme."""
+    line = QFrame(parent)
+    line.setObjectName(object_name)
+    line.setFrameShape(QFrame.Shape.HLine)
+    line.setFrameShadow(QFrame.Shadow.Plain)
+    return line
+
+
+class KeyValueGrid(QWidget):
+    """Non-clipping two-column key/value grid replacing QFormLayout for wrapped PlainText labels.
+
+    Qt 6's QFormLayout frequently miscomputes heightForWidth on dynamically updated
+    wrapped QLabels inside QScrollAreas, causing vertical text clipping. QGridLayout
+    with explicit column stretches and Minimum vertical policy recalculates cleanly.
+    """
+
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        key_min_width: int = 156,
+        horizontal_spacing: int | None = None,
+        vertical_spacing: int | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._key_min_width = key_min_width
+        self._row = 0
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setHorizontalSpacing(
+            DESIGN_TOKENS.space_lg if horizontal_spacing is None else horizontal_spacing
+        )
+        self._grid.setVerticalSpacing(
+            DESIGN_TOKENS.space_sm if vertical_spacing is None else vertical_spacing
+        )
+        self._grid.setColumnStretch(0, 0)
+        self._grid.setColumnStretch(1, 1)
+
+    def add_row(
+        self,
+        key_text: str,
+        value: QWidget | QLayout,
+        *,
+        center_vertically: bool = False,
+    ) -> None:
+        key_label = make_plain_label(key_text, object_name="FieldKeyLabel")
+        key_label.setFixedWidth(self._key_min_width)
+        key_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum)
+        key_align = (
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+            if center_vertically
+            else Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
+        key_label.setAlignment(key_align)
+        self._grid.addWidget(key_label, self._row, 0, key_align)
+
+        if isinstance(value, QLayout):
+            self._grid.addLayout(value, self._row, 1)
+        else:
+            if isinstance(value, QLabel) and not value.objectName():
+                value.setObjectName("FieldValueLabel")
+            if isinstance(value, QLabel) and value.wordWrap():
+                value.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+                value.setMinimumWidth(0)
+                value.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+                self._grid.addWidget(value, self._row, 1)
+            elif center_vertically:
+                self._grid.addWidget(value, self._row, 1, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            else:
+                self._grid.addWidget(value, self._row, 1, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self._row += 1
+
+    def add_full_row(self, widget: QWidget) -> None:
+        self._grid.addWidget(widget, self._row, 0, 1, 2)
+        self._row += 1
 
 
 def _repolish(widget: QWidget) -> None:
@@ -88,17 +187,18 @@ class NotificationBanner(QFrame):
         layout.setSpacing(DESIGN_TOKENS.space_md)
 
         text_col = QVBoxLayout()
-        text_col.setSpacing(2)
+        text_col.setSpacing(3)
         self._title_label = make_plain_label("", object_name="SectionTitle", word_wrap=True)
         self._detail_label = make_plain_label("", word_wrap=True)
         text_col.addWidget(self._title_label)
         text_col.addWidget(self._detail_label)
         layout.addLayout(text_col, stretch=1)
 
-        self._action_btn = QPushButton("Yenile")
+        self._action_btn = QPushButton("↻ Yenile")
         self._action_btn.setAccessibleName("Daemon bağlantısını yenile")
+        self._action_btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self._action_btn.clicked.connect(self.refresh_requested.emit)
-        layout.addWidget(self._action_btn)
+        layout.addWidget(self._action_btn, alignment=Qt.AlignmentFlag.AlignVCenter)
 
     @property
     def title_text(self) -> str:
@@ -119,7 +219,7 @@ class NotificationBanner(QFrame):
 
 
 class PlaceholderPage(QWidget):
-    """Consistent, scalable placeholder/empty-state page for Phase 02 shell sections."""
+    """Consistent, scalable base scrollable page for shell sections."""
 
     refresh_requested = Signal()
 
@@ -129,7 +229,6 @@ class PlaceholderPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
 
         self._scroll = QScrollArea(self)
-        self._scroll.setWidgetResizable(True)
         outer.addWidget(self._scroll)
 
         self._content = QWidget()
@@ -142,10 +241,13 @@ class PlaceholderPage(QWidget):
         )
         self._content_layout.setSpacing(DESIGN_TOKENS.space_lg)
 
+        header_col = QVBoxLayout()
+        header_col.setSpacing(4)
         self._heading = make_plain_label("", object_name="PageHeading", word_wrap=True)
         self._phase_caption = make_plain_label("", object_name="MutedCaption", word_wrap=True)
-        self._content_layout.addWidget(self._heading)
-        self._content_layout.addWidget(self._phase_caption)
+        header_col.addWidget(self._heading)
+        header_col.addWidget(self._phase_caption)
+        self._content_layout.addLayout(header_col)
 
         # Connection / empty / loading / error state card
         self._state_card = QFrame()
@@ -171,7 +273,7 @@ class PlaceholderPage(QWidget):
         state_layout.addWidget(self._retry_btn)
         self._content_layout.addWidget(self._state_card)
 
-        # Planned scope card
+        # Planned scope card (hidden by concrete pages like SettingsPage)
         self._scope_card = QFrame()
         self._scope_card.setObjectName("SurfaceCard")
         scope_layout = QVBoxLayout(self._scope_card)
@@ -190,11 +292,11 @@ class PlaceholderPage(QWidget):
         self._content_layout.addWidget(self._scope_card)
 
         self._extra_container = QVBoxLayout()
-        self._extra_container.setSpacing(DESIGN_TOKENS.space_md)
+        self._extra_container.setSpacing(DESIGN_TOKENS.space_lg)
         self._content_layout.addLayout(self._extra_container)
         self._content_layout.addStretch(1)
 
-        self._scroll.setWidget(self._content)
+        configure_scroll_area(self._scroll, self._content)
 
     @property
     def heading_text(self) -> str:
@@ -221,7 +323,7 @@ class PlaceholderPage(QWidget):
 
 
 class SettingsPage(PlaceholderPage):
-    """Ayarlar page adding safe local appearance, privacy preference, and read-only IPC diagnostics."""
+    """Ayarlar page with local appearance, privacy preference, and read-only IPC diagnostics."""
 
     theme_changed = Signal(object)
     privacy_hide_paths_changed = Signal(bool)
@@ -235,24 +337,28 @@ class SettingsPage(PlaceholderPage):
     ) -> None:
         super().__init__(parent)
         self._syncing_privacy = False
+        # Settings is a live, finished page: hide developer roadmap placeholder card.
+        self._scope_card.setVisible(False)
 
-        # Local appearance card (purely UI-local, zero daemon/config writes)
+        # Card 1: Local appearance & privacy (purely UI-local, zero daemon/config writes)
         appearance_card = QFrame()
         appearance_card.setObjectName("SurfaceCard")
-        app_layout = QFormLayout(appearance_card)
+        app_layout = QVBoxLayout(appearance_card)
         app_layout.setContentsMargins(
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
+            DESIGN_TOKENS.space_lg,
         )
-        app_layout.setSpacing(DESIGN_TOKENS.space_sm)
+        app_layout.setSpacing(DESIGN_TOKENS.space_md)
+        app_layout.addWidget(make_plain_label("Görünüm ve Gizlilik (Yerel)", object_name="SectionTitle"))
 
-        appearance_title = make_plain_label("Görünüm (Yerel)", object_name="SectionTitle")
-        app_layout.addRow(appearance_title)
+        app_grid = KeyValueGrid(appearance_card, key_min_width=165)
 
         self._theme_combo = QComboBox()
         self._theme_combo.setAccessibleName("Uygulama teması")
+        self._theme_combo.setMinimumWidth(240)
+        self._theme_combo.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self._theme_combo.addItem("Sistem varsayılanı", ThemeMode.SYSTEM)
         self._theme_combo.addItem("Açık görünüm", ThemeMode.LIGHT)
         self._theme_combo.addItem("Koyu görünüm", ThemeMode.DARK)
@@ -260,7 +366,7 @@ class SettingsPage(PlaceholderPage):
         if idx >= 0:
             self._theme_combo.setCurrentIndex(idx)
         self._theme_combo.currentIndexChanged.connect(self._on_theme_selected)
-        app_layout.addRow(make_plain_label("Tema:"), self._theme_combo)
+        app_grid.add_row("Tema:", self._theme_combo, center_vertically=True)
 
         self._privacy_hide_paths_cb = QCheckBox(
             "Hassas yol ve korunan kök etiketlerini uyarı ekranında gizle (Önerilen)"
@@ -268,8 +374,10 @@ class SettingsPage(PlaceholderPage):
         self._privacy_hide_paths_cb.setAccessibleName("Hassas yol ve kök etiketi gizliliği ayarı")
         self._privacy_hide_paths_cb.setChecked(initial_hide_sensitive_paths)
         self._privacy_hide_paths_cb.toggled.connect(self._on_privacy_toggled)
-        app_layout.addRow(make_plain_label("Gizlilik:"), self._privacy_hide_paths_cb)
-        app_layout.addRow(
+        app_grid.add_row("Gizlilik:", self._privacy_hide_paths_cb, center_vertically=True)
+
+        app_layout.addWidget(app_grid)
+        app_layout.addWidget(
             make_plain_label(
                 "Not: Tam dosya yolları IPC v1 sınırı gereği GUI'ye hiçbir zaman gönderilmez.",
                 object_name="MutedCaption",
@@ -278,53 +386,68 @@ class SettingsPage(PlaceholderPage):
         )
         self._extra_container.addWidget(appearance_card)
 
-        # Notification & privacy status card (connected to real backend status/API)
+        # Card 2: Notification & privacy status (connected to real backend status/API)
         notif_card = QFrame()
         notif_card.setObjectName("SurfaceCard")
-        notif_layout = QFormLayout(notif_card)
+        notif_layout = QVBoxLayout(notif_card)
         notif_layout.setContentsMargins(
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
+            DESIGN_TOKENS.space_lg,
         )
-        notif_layout.setSpacing(DESIGN_TOKENS.space_sm)
-        notif_layout.addRow(
+        notif_layout.setSpacing(DESIGN_TOKENS.space_md)
+        notif_layout.addWidget(
             make_plain_label(
-                "Bildirim ve Gizlilik Politikası (Backend API + Yerel)",
+                "Bildirim ve Gizlilik Politikası",
                 object_name="SectionTitle",
                 word_wrap=True,
             )
         )
+
+        notif_grid = KeyValueGrid(notif_card, key_min_width=165)
         self._notif_agent_status = make_plain_label("? Bilinmiyor", object_name="StatusBadge")
+        self._notif_agent_status.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self._notif_agent_detail = make_plain_label("", object_name="MutedCaption", word_wrap=True)
         self._notif_critical_policy = make_plain_label("", word_wrap=True)
         self._notif_redaction = make_plain_label("", word_wrap=True)
         self._notif_privacy_summary = make_plain_label("", word_wrap=True)
         self._notif_config_authority = make_plain_label("", object_name="MutedCaption", word_wrap=True)
 
-        notif_layout.addRow(make_plain_label("Oturum ajanı:"), self._notif_agent_status)
-        notif_layout.addRow(make_plain_label("Ajan detayı:"), self._notif_agent_detail)
-        notif_layout.addRow(make_plain_label("Kritik uyarılar:"), self._notif_critical_policy)
-        notif_layout.addRow(make_plain_label("Backend redaksiyonu:"), self._notif_redaction)
-        notif_layout.addRow(make_plain_label("Yerel maskeleme:"), self._notif_privacy_summary)
-        notif_layout.addRow(make_plain_label("Config otoritesi:"), self._notif_config_authority)
+        notif_grid.add_row("Oturum ajanı:", self._notif_agent_status, center_vertically=True)
+        notif_grid.add_row("Ajan detayı:", self._notif_agent_detail)
+        notif_grid.add_row("Kritik uyarılar:", self._notif_critical_policy)
+        notif_grid.add_row("Backend redaksiyonu:", self._notif_redaction)
+        notif_grid.add_row("Yerel maskeleme:", self._notif_privacy_summary)
+        notif_grid.add_row("Config otoritesi:", self._notif_config_authority)
+        notif_layout.addWidget(notif_grid)
         self._extra_container.addWidget(notif_card)
 
-        # Connection diagnostics card (read-only)
+        # Card 3: Connection diagnostics (read-only)
         diag_card = QFrame()
         diag_card.setObjectName("SurfaceCard")
-        diag_layout = QFormLayout(diag_card)
+        diag_layout = QVBoxLayout(diag_card)
         diag_layout.setContentsMargins(
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
+            DESIGN_TOKENS.space_lg,
         )
-        diag_layout.setSpacing(DESIGN_TOKENS.space_sm)
+        diag_layout.setSpacing(DESIGN_TOKENS.space_md)
 
-        diag_layout.addRow(make_plain_label("Bağlantı ve Tanılama (Salt-Okunur)", object_name="SectionTitle"))
-        self._diag_socket = make_plain_label("", word_wrap=True)
+        diag_header = QHBoxLayout()
+        diag_header.addWidget(
+            make_plain_label("Bağlantı ve Tanılama (Salt-Okunur)", object_name="SectionTitle")
+        )
+        diag_header.addStretch(1)
+        test_btn = QPushButton("↻ Bağlantıyı Test Et / Yenile")
+        test_btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        test_btn.clicked.connect(self.refresh_requested.emit)
+        diag_header.addWidget(test_btn)
+        diag_layout.addLayout(diag_header)
+
+        diag_grid = KeyValueGrid(diag_card, key_min_width=165)
+        self._diag_socket = make_plain_label("", object_name="CodeTextLabel", word_wrap=True)
         self._diag_proto = make_plain_label("", word_wrap=True)
         self._diag_conn = make_plain_label("", word_wrap=True)
         self._diag_sync = make_plain_label("", word_wrap=True)
@@ -332,20 +455,31 @@ class SettingsPage(PlaceholderPage):
         self._diag_agent = make_plain_label("", word_wrap=True)
         self._diag_priv = make_plain_label("", word_wrap=True)
 
-        diag_layout.addRow(make_plain_label("Soket yolu:"), self._diag_socket)
-        diag_layout.addRow(make_plain_label("Protokol:"), self._diag_proto)
-        diag_layout.addRow(make_plain_label("Bağlantı:"), self._diag_conn)
-        diag_layout.addRow(make_plain_label("Son senkronizasyon:"), self._diag_sync)
-        diag_layout.addRow(make_plain_label("Son hata kodu:"), self._diag_err)
-        diag_layout.addRow(make_plain_label("Bildirim ajanı:"), self._diag_agent)
-        diag_layout.addRow(make_plain_label("Güvenlik sınırı:"), self._diag_priv)
-
-        test_btn = QPushButton("Bağlantıyı Test Et / Yenile")
-        test_btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
-        test_btn.clicked.connect(self.refresh_requested.emit)
-        diag_layout.addRow(test_btn)
+        diag_grid.add_row("Soket yolu:", self._diag_socket)
+        diag_grid.add_row("Protokol:", self._diag_proto)
+        diag_grid.add_row("Bağlantı:", self._diag_conn)
+        diag_grid.add_row("Son senkronizasyon:", self._diag_sync)
+        diag_grid.add_row("Son hata kodu:", self._diag_err)
+        diag_grid.add_row("Bildirim ajanı:", self._diag_agent)
+        diag_grid.add_row("Güvenlik sınırı:", self._diag_priv)
+        diag_layout.addWidget(diag_grid)
 
         self._extra_container.addWidget(diag_card)
+
+    def apply_view_model(self, vm: PlaceholderPageViewModel) -> None:
+        super().apply_view_model(vm)
+        self._phase_caption.setText(
+            "Görünüm tercihleri, bildirim gizliliği ve yerel cyrowalld bağlantı tanılama."
+        )
+        self._scope_card.setVisible(False)
+        # Only surface the state alert banner when there is an active connection/loading issue.
+        show_issue_banner = vm.load_state in (
+            ScreenLoadState.LOADING,
+            ScreenLoadState.DISCONNECTED,
+            ScreenLoadState.ERROR,
+            ScreenLoadState.STALE_DATA,
+        )
+        self._state_card.setVisible(show_issue_banner)
 
     @property
     def theme_combo(self) -> QComboBox:

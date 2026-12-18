@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -44,7 +43,12 @@ from cyrowall_ui.viewmodels.alerts import (
     AlertRowViewModel,
     AlertsPageViewModel,
 )
-from cyrowall_ui.views.widgets import _repolish, make_plain_label
+from cyrowall_ui.views.widgets import (
+    KeyValueGrid,
+    _repolish,
+    configure_scroll_area,
+    make_plain_label,
+)
 
 _ALERTS_TABLE_HEADERS: tuple[str, ...] = (
     "Zaman",
@@ -107,8 +111,8 @@ class AlertsTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if (
-            orientation is Qt.Orientation.Horizontal
-            and role is Qt.ItemDataRole.DisplayRole
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.DisplayRole
             and 0 <= section < len(_ALERTS_TABLE_HEADERS)
         ):
             return _ALERTS_TABLE_HEADERS[section]
@@ -173,28 +177,32 @@ class ResumeConfirmationDialog(QDialog):
         # Target summary card
         target_card = QFrame(self)
         target_card.setObjectName("SurfaceCard")
-        form = QFormLayout(target_card)
-        form.setContentsMargins(
+        target_wrap = QVBoxLayout(target_card)
+        target_wrap.setContentsMargins(
             DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_md,
         )
-        form.setSpacing(DESIGN_TOKENS.space_xs)
+        form = KeyValueGrid(target_card, key_min_width=145)
 
         ownership_text = (
             f"{detail.ownership.symbol} {detail.ownership.label}"
             if detail.ownership is not None
             else "Bilinmiyor"
         )
-        form.addRow(make_plain_label("Olay ID:"), make_plain_label(detail.incident_id, word_wrap=True))
-        form.addRow(make_plain_label("Süreç:"), make_plain_label(detail.process_comm_text, word_wrap=True))
-        form.addRow(
-            make_plain_label("Çalıştırılabilir:"),
+        form.add_row("Olay ID:", make_plain_label(detail.incident_id, word_wrap=True))
+        form.add_row("Süreç:", make_plain_label(detail.process_comm_text, word_wrap=True))
+        form.add_row(
+            "Çalıştırılabilir:",
             make_plain_label(detail.exe_basename_text, word_wrap=True),
         )
-        form.addRow(make_plain_label("Risk / Güven:"), make_plain_label(f"{detail.risk_text} • {detail.confidence_text}", word_wrap=True))
-        form.addRow(make_plain_label("Durdurma sahipliği:"), make_plain_label(ownership_text, word_wrap=True))
+        form.add_row(
+            "Risk / Güven:",
+            make_plain_label(f"{detail.risk_text} • {detail.confidence_text}", word_wrap=True),
+        )
+        form.add_row("Durdurma sahipliği:", make_plain_label(ownership_text, word_wrap=True))
+        target_wrap.addWidget(form)
         layout.addWidget(target_card)
 
         # Consequence warning
@@ -417,12 +425,12 @@ class AlertsPage(QWidget):
         )
         root.setSpacing(DESIGN_TOKENS.space_md)
 
-        # Header & controls row
+        # Header row (clean full-width title + refresh button)
         header_row = QHBoxLayout()
         header_row.setSpacing(DESIGN_TOKENS.space_md)
 
         title_col = QVBoxLayout()
-        title_col.setSpacing(2)
+        title_col.setSpacing(4)
         self._heading = make_plain_label(
             "⚑ Uyarılar ve Askıya Alınan Süreçler",
             object_name="PageHeading",
@@ -437,26 +445,41 @@ class AlertsPage(QWidget):
         title_col.addWidget(self._last_updated_label)
         header_row.addLayout(title_col, stretch=1)
 
-        self._filter_combo = QComboBox(self)
-        self._filter_combo.setAccessibleName("Uyarı listesi filtresi")
-        self._filter_combo.addItem("Filtre: Tümü", False)
-        self._filter_combo.addItem("Filtre: Yalnızca Açık Askıda", True)
-        self._filter_combo.currentIndexChanged.connect(self._on_filter_combo_changed)
-        header_row.addWidget(self._filter_combo)
-
-        self._privacy_cb = QCheckBox("Gizlilik: Kök etiketlerini gizle", self)
-        self._privacy_cb.setAccessibleName("Hassas yol ve kök etiketi gizliliği")
-        self._privacy_cb.setChecked(True)
-        self._privacy_cb.toggled.connect(self._on_privacy_toggled)
-        header_row.addWidget(self._privacy_cb)
-
         self._refresh_btn = QPushButton("↻ Listeyi Yenile", self)
         self._refresh_btn.setAccessibleName("Uyarı listesini yenile")
         self._refresh_btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self._refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._refresh_btn.clicked.connect(self.refresh_requested.emit)
-        header_row.addWidget(self._refresh_btn)
-
+        header_row.addWidget(self._refresh_btn, alignment=Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(header_row)
+
+        # Dedicated filter & privacy toolbar card (spacious, never crowds heading)
+        toolbar_card = QFrame(self)
+        toolbar_card.setObjectName("SurfaceCard")
+        toolbar_row = QHBoxLayout(toolbar_card)
+        toolbar_row.setContentsMargins(
+            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_sm,
+            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_sm,
+        )
+        toolbar_row.setSpacing(DESIGN_TOKENS.space_md)
+
+        self._filter_combo = QComboBox(toolbar_card)
+        self._filter_combo.setAccessibleName("Uyarı listesi filtresi")
+        self._filter_combo.setMinimumWidth(220)
+        self._filter_combo.addItem("Filtre: Tümü", False)
+        self._filter_combo.addItem("Filtre: Yalnızca Açık Askıda", True)
+        self._filter_combo.currentIndexChanged.connect(self._on_filter_combo_changed)
+        toolbar_row.addWidget(self._filter_combo)
+
+        self._privacy_cb = QCheckBox("Gizlilik: Kök etiketlerini gizle", toolbar_card)
+        self._privacy_cb.setAccessibleName("Hassas yol ve kök etiketi gizliliği")
+        self._privacy_cb.setChecked(True)
+        self._privacy_cb.toggled.connect(self._on_privacy_toggled)
+        toolbar_row.addWidget(self._privacy_cb)
+        toolbar_row.addStretch(1)
+        root.addWidget(toolbar_card)
 
         # Dev-only DEMO banner
         self._demo_banner = QFrame(self)
@@ -509,12 +532,12 @@ class AlertsPage(QWidget):
         )
         left_layout.setSpacing(DESIGN_TOKENS.space_sm)
 
-        list_header_row = QHBoxLayout()
-        list_header_row.addWidget(make_plain_label("Olay Listesi (Redakte)", object_name="SectionTitle"))
-        list_header_row.addStretch(1)
-        self._privacy_badge_label = make_plain_label("", object_name="MutedCaption")
-        list_header_row.addWidget(self._privacy_badge_label)
-        left_layout.addLayout(list_header_row)
+        list_header_col = QVBoxLayout()
+        list_header_col.setSpacing(2)
+        list_header_col.addWidget(make_plain_label("Olay Listesi (Redakte)", object_name="SectionTitle"))
+        self._privacy_badge_label = make_plain_label("", object_name="MutedCaption", word_wrap=True)
+        list_header_col.addWidget(self._privacy_badge_label)
+        left_layout.addLayout(list_header_col)
 
         self._list_state_card = QFrame(left_pane)
         self._list_state_card.setObjectName("StateCard")
@@ -547,13 +570,15 @@ class AlertsPage(QWidget):
         self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setAlternatingRowColors(True)
         self._table.setWordWrap(False)
+        self._table.setShowGrid(False)
         self._table.verticalHeader().setVisible(False)
         self._table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-        self._table.verticalHeader().setDefaultSectionSize(28)
+        self._table.verticalHeader().setDefaultSectionSize(38)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         h_header = self._table.horizontalHeader()
         h_header.setStretchLastSection(True)
+        h_header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         h_header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         h_header.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
         h_header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
@@ -563,12 +588,12 @@ class AlertsPage(QWidget):
             sel_model.currentRowChanged.connect(self._on_table_row_changed)
         left_layout.addWidget(self._table, stretch=1)
 
-        # Right pane (scrollable incident detail)
+        # Right pane (scrollable incident detail, wraps cleanly with zero horizontal clipping)
         right_scroll = QScrollArea(splitter)
-        right_scroll.setWidgetResizable(True)
+        right_scroll.setMinimumWidth(340)
         right_container = QWidget()
         right_layout = QVBoxLayout(right_container)
-        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setContentsMargins(2, 0, 4, 0)
         right_layout.setSpacing(DESIGN_TOKENS.space_md)
 
         # Detail state card (Loading / Empty / Error / Disconnected / StaleData)
@@ -576,9 +601,9 @@ class AlertsPage(QWidget):
         self._detail_state_card.setObjectName("StateCard")
         dsc_layout = QVBoxLayout(self._detail_state_card)
         dsc_layout.setContentsMargins(
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
         )
         dsc_layout.setSpacing(DESIGN_TOKENS.space_xs)
@@ -597,16 +622,17 @@ class AlertsPage(QWidget):
         # Card 1: Incident Summary & Risk
         summary_card = QFrame(self._detail_body)
         summary_card.setObjectName("SurfaceCard")
-        s_form = QFormLayout(summary_card)
-        s_form.setContentsMargins(
+        s_outer = QVBoxLayout(summary_card)
+        s_outer.setContentsMargins(
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
         )
-        s_form.setSpacing(DESIGN_TOKENS.space_xs)
-        s_form.addRow(make_plain_label("Seçili Olay Özeti (Redakte)", object_name="SectionTitle"))
+        s_outer.setSpacing(DESIGN_TOKENS.space_sm)
+        s_outer.addWidget(make_plain_label("Seçili Olay Özeti (Redakte)", object_name="SectionTitle"))
 
+        s_grid = KeyValueGrid(summary_card, key_min_width=136)
         self._d_incident_id = make_plain_label("—", word_wrap=True)
         self._d_time = make_plain_label("—", word_wrap=True)
         self._d_status = make_plain_label("—", word_wrap=True)
@@ -616,31 +642,33 @@ class AlertsPage(QWidget):
         self._d_evasion = make_plain_label("—", word_wrap=True)
         self._d_privacy_note = make_plain_label("", object_name="MutedCaption", word_wrap=True)
 
-        s_form.addRow(make_plain_label("Olay ID:"), self._d_incident_id)
-        s_form.addRow(make_plain_label("Zaman:"), self._d_time)
-        s_form.addRow(make_plain_label("Durum / Eylem:"), self._d_status)
-        s_form.addRow(make_plain_label("Risk:"), self._d_risk)
-        s_form.addRow(make_plain_label("Korunan kök:"), self._d_root)
-        s_form.addRow(make_plain_label("Etkilenen dosya #:"), self._d_files)
-        s_form.addRow(make_plain_label("Kaçış (self-SIGCONT):"), self._d_evasion)
-        s_form.addRow(self._d_privacy_note)
+        s_grid.add_row("Olay ID:", self._d_incident_id)
+        s_grid.add_row("Zaman:", self._d_time)
+        s_grid.add_row("Durum / Eylem:", self._d_status)
+        s_grid.add_row("Risk:", self._d_risk)
+        s_grid.add_row("Korunan kök:", self._d_root)
+        s_grid.add_row("Etkilenen dosya #:", self._d_files)
+        s_grid.add_row("Kaçış (self-SIGCONT):", self._d_evasion)
+        s_outer.addWidget(s_grid)
+        s_outer.addWidget(self._d_privacy_note)
         body_layout.addWidget(summary_card)
 
         # Card 2: Strong Process Identity & Stop Ownership
         id_card = QFrame(self._detail_body)
         id_card.setObjectName("SurfaceCard")
-        id_form = QFormLayout(id_card)
-        id_form.setContentsMargins(
+        id_outer = QVBoxLayout(id_card)
+        id_outer.setContentsMargins(
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
         )
-        id_form.setSpacing(DESIGN_TOKENS.space_xs)
-        id_form.addRow(
-            make_plain_label("Güçlü Süreç Kimliği ve Atıf Doğrulaması", object_name="SectionTitle")
+        id_outer.setSpacing(DESIGN_TOKENS.space_sm)
+        id_outer.addWidget(
+            make_plain_label("Güçlü Süreç Kimliği ve Atıf Doğrulaması", object_name="SectionTitle", word_wrap=True)
         )
 
+        id_grid = KeyValueGrid(id_card, key_min_width=136)
         self._d_proc_comm = make_plain_label("—", word_wrap=True)
         self._d_exe_base = make_plain_label("—", word_wrap=True)
         self._d_confidence = make_plain_label("—", word_wrap=True)
@@ -652,12 +680,13 @@ class AlertsPage(QWidget):
             word_wrap=True,
         )
 
-        id_form.addRow(make_plain_label("Süreç (comm):"), self._d_proc_comm)
-        id_form.addRow(make_plain_label("Çalıştırılabilir:"), self._d_exe_base)
-        id_form.addRow(make_plain_label("Atıf güveni:"), self._d_confidence)
-        id_form.addRow(make_plain_label("Durdurma sahipliği:"), self._d_ownership)
-        id_form.addRow(make_plain_label("Atıf kanıtları:"), self._d_identity_evidence)
-        id_form.addRow(self._d_identity_note)
+        id_grid.add_row("Süreç (comm):", self._d_proc_comm)
+        id_grid.add_row("Çalıştırılabilir:", self._d_exe_base)
+        id_grid.add_row("Atıf güveni:", self._d_confidence)
+        id_grid.add_row("Durdurma sahipliği:", self._d_ownership)
+        id_grid.add_row("Atıf kanıtları:", self._d_identity_evidence)
+        id_outer.addWidget(id_grid)
+        id_outer.addWidget(self._d_identity_note)
         body_layout.addWidget(id_card)
 
         # Card 3: Behavioral Signals (reasons)
@@ -697,25 +726,27 @@ class AlertsPage(QWidget):
         self._d_resume_block_label.setVisible(False)
         act_layout.addWidget(self._d_resume_block_label)
 
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(DESIGN_TOKENS.space_sm)
+        btn_col = QVBoxLayout()
+        btn_col.setSpacing(DESIGN_TOKENS.space_sm)
 
         self._resume_btn = QPushButton("▶ Süreci Devam Ettir (polkit + Onay)", act_card)
+        self._resume_btn.setObjectName("PrimaryButton")
         self._resume_btn.setAccessibleName("Askıdaki süreci devam ettir")
+        self._resume_btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self._resume_btn.setVisible(False)
         self._resume_btn.setEnabled(False)
         self._resume_btn.clicked.connect(self._on_resume_clicked)
 
         self._fp_btn = QPushButton("⚑ Yanlış Pozitif Bildir (polkit)", act_card)
         self._fp_btn.setAccessibleName("Yanlış pozitif bildir")
+        self._fp_btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self._fp_btn.setVisible(False)
         self._fp_btn.setEnabled(False)
         self._fp_btn.clicked.connect(self._on_false_positive_clicked)
 
-        btn_row.addWidget(self._resume_btn)
-        btn_row.addWidget(self._fp_btn)
-        btn_row.addStretch(1)
-        act_layout.addLayout(btn_row)
+        btn_col.addWidget(self._resume_btn)
+        btn_col.addWidget(self._fp_btn)
+        act_layout.addLayout(btn_col)
 
         self._d_allowlist_hint = make_plain_label("", object_name="MutedCaption", word_wrap=True)
         self._d_allowlist_hint.setVisible(False)
@@ -733,12 +764,13 @@ class AlertsPage(QWidget):
 
         right_layout.addWidget(self._detail_body)
         right_layout.addStretch(1)
-        right_scroll.setWidget(right_container)
+        configure_scroll_area(right_scroll, right_container, disable_horizontal=True)
 
         splitter.addWidget(left_pane)
         splitter.addWidget(right_scroll)
         splitter.setStretchFactor(0, 5)
-        splitter.setStretchFactor(1, 6)
+        splitter.setStretchFactor(1, 5)
+        splitter.setSizes([440, 440])
         root.addWidget(splitter, stretch=1)
 
     @property

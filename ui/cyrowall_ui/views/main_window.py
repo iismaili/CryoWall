@@ -56,6 +56,7 @@ from cyrowall_ui.views.widgets import (
     NotificationBanner,
     SettingsPage,
     StatusBadge,
+    make_divider,
     make_plain_label,
 )
 from cyrowall_ui.workers.ipc_worker import (
@@ -237,15 +238,18 @@ class CyroWallMainWindow(QMainWindow):
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_sm,
+            DESIGN_TOKENS.space_sm + 2,
             DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_sm,
+            DESIGN_TOKENS.space_sm + 2,
         )
-        header_layout.setSpacing(DESIGN_TOKENS.space_md)
+        header_layout.setSpacing(DESIGN_TOKENS.space_sm)
 
+        brand_col = QVBoxLayout()
+        brand_col.setSpacing(1)
         self._app_title_label = make_plain_label("⛨ CyroWall", object_name="AppTitleLabel")
         self._app_title_label.setAccessibleName("CyroWall")
-        header_layout.addWidget(self._app_title_label)
+        brand_col.addWidget(self._app_title_label)
+        header_layout.addLayout(brand_col)
         header_layout.addStretch(1)
 
         self._connection_badge = StatusBadge(header)
@@ -254,11 +258,13 @@ class CyroWallMainWindow(QMainWindow):
         self._notification_btn = QPushButton("🔔 Bildirim: —", header)
         self._notification_btn.setObjectName("StatusBadgeButton")
         self._notification_btn.setAccessibleName("Bildirim alanı")
+        self._notification_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._notification_btn.clicked.connect(lambda: self.select_destination(NavDestination.ALERTS))
 
         self._refresh_btn = QPushButton("↻ Yenile", header)
         self._refresh_btn.setAccessibleName("Daemon durumunu yenile")
         self._refresh_btn.setToolTip("Yerel IPC v1 üzerinden durumu yenile (F5 / Ctrl+R)")
+        self._refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._refresh_btn.clicked.connect(self._on_global_refresh)
 
         header_layout.addWidget(self._connection_badge)
@@ -274,41 +280,44 @@ class CyroWallMainWindow(QMainWindow):
 
         rail = QFrame(central)
         rail.setObjectName("NavRailFrame")
-        rail.setMinimumWidth(210)
-        rail.setMaximumWidth(260)
+        rail.setMinimumWidth(216)
+        rail.setMaximumWidth(248)
         rail.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         rail_layout = QVBoxLayout(rail)
         rail_layout.setContentsMargins(
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_md,
         )
         rail_layout.setSpacing(DESIGN_TOKENS.space_sm)
 
-        nav_heading = make_plain_label("GEZİNTİ", object_name="NavSectionHeading")
+        nav_heading = make_plain_label("MENÜ", object_name="NavSectionHeading")
         rail_layout.addWidget(nav_heading)
 
         self._nav_list = QListWidget(rail)
         self._nav_list.setObjectName("NavList")
         self._nav_list.setAccessibleName("Ana menü navigasyonu")
         self._nav_list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._nav_list.setSpacing(2)
         for spec in NAV_ITEMS:
-            item = QListWidgetItem(f"{spec.symbol}  {spec.title}")
+            item = QListWidgetItem(f"{spec.symbol}   {spec.title}")
             item.setData(Qt.ItemDataRole.UserRole, spec.destination)
             item.setToolTip(f"{spec.title} ({spec.shortcut}) — {spec.accessible_description}")
             self._nav_list.addItem(item)
         self._nav_list.currentRowChanged.connect(self._on_nav_row_changed)
         rail_layout.addWidget(self._nav_list, stretch=1)
 
-        rail_divider = QFrame(rail)
-        rail_divider.setFrameShape(QFrame.Shape.HLine)
-        rail_layout.addWidget(rail_divider)
+        rail_layout.addWidget(make_divider(rail, object_name="NavDivider"))
 
+        rail_status_box = QVBoxLayout()
+        rail_status_box.setContentsMargins(4, 6, 4, 2)
+        rail_status_box.setSpacing(4)
         self._rail_conn_label = make_plain_label("", object_name="MutedCaption", word_wrap=True)
         self._rail_sync_label = make_plain_label("", object_name="MutedCaption", word_wrap=True)
-        rail_layout.addWidget(self._rail_conn_label)
-        rail_layout.addWidget(self._rail_sync_label)
+        rail_status_box.addWidget(self._rail_conn_label)
+        rail_status_box.addWidget(self._rail_sync_label)
+        rail_layout.addLayout(rail_status_box)
 
         body_layout.addWidget(rail)
 
@@ -317,18 +326,19 @@ class CyroWallMainWindow(QMainWindow):
         content_col.setContentsMargins(0, 0, 0, 0)
         content_col.setSpacing(0)
 
-        banner_wrap = QWidget(central)
-        banner_wrap_layout = QVBoxLayout(banner_wrap)
+        self._banner_wrap = QWidget(central)
+        self._banner_wrap.setVisible(False)
+        banner_wrap_layout = QVBoxLayout(self._banner_wrap)
         banner_wrap_layout.setContentsMargins(
-            DESIGN_TOKENS.space_lg,
-            DESIGN_TOKENS.space_sm,
-            DESIGN_TOKENS.space_lg,
+            DESIGN_TOKENS.space_xl,
+            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_xl,
             0,
         )
-        self._banner = NotificationBanner(banner_wrap)
+        self._banner = NotificationBanner(self._banner_wrap)
         self._banner.refresh_requested.connect(self._on_global_refresh)
         banner_wrap_layout.addWidget(self._banner)
-        content_col.addWidget(banner_wrap)
+        content_col.addWidget(self._banner_wrap)
 
         self._stack = QStackedWidget(central)
         for spec in NAV_ITEMS:
@@ -338,6 +348,7 @@ class CyroWallMainWindow(QMainWindow):
                 overview_page.view_all_events_requested.connect(
                     lambda: self.select_destination(NavDestination.EVENTS)
                 )
+                overview_page.navigate_requested.connect(self.select_destination)
                 page_widget: QWidget = overview_page
             elif spec.destination is NavDestination.ALERTS:
                 alerts_page = AlertsPage(self._stack)
@@ -1015,6 +1026,7 @@ class CyroWallMainWindow(QMainWindow):
             style.polish(self._notification_btn)
 
         self._banner.apply_view_model(vm.banner)
+        self._banner_wrap.setVisible(vm.banner.visible)
         self._rail_conn_label.setText(vm.rail_connection_text)
         self._rail_sync_label.setText(vm.rail_sync_text)
         self._footer_label.setText(vm.footer_text)

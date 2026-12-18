@@ -825,6 +825,46 @@ class AccessibilityContrastAndLayoutTests(unittest.TestCase):
                     page = window.page_widget(dest)
                     self.assertGreater(page.width(), 200)
                     self.assertGreater(page.height(), 200)
+
+            # 6) Every QAbstractTableModel returns visible headers for plain int role=0
+            for model in (
+                window.dashboard_page.events_table_model,
+                window.alerts_page.table_model,
+                window.events_page.table_model,
+                window.protection_page.roots_table_model,
+                window.recovery_page.targets_model,
+                window.recovery_page.snapshot_notices_model,
+            ):
+                self.assertGreater(model.columnCount(), 0)
+                for col in range(model.columnCount()):
+                    header = model.headerData(col, Qt.Orientation.Horizontal, 0)
+                    self.assertIsInstance(header, str)
+                    self.assertTrue(header.strip(), f"Empty header at col {col} for {type(model).__name__}")
+
+            # 7) Wrapped KeyValueGrid labels on Dashboard never clip vertically
+            window.resize(1120, 720)
+            window.select_destination(NavDestination.OVERVIEW)
+            QApplication.processEvents()
+            for lbl in window.dashboard_page.findChildren(QLabel):
+                if lbl.isVisible() and lbl.wordWrap() and lbl.width() > 0:
+                    needed_h = lbl.heightForWidth(lbl.width())
+                    if needed_h > 0:
+                        self.assertGreaterEqual(
+                            lbl.height(),
+                            needed_h,
+                            f"Wrapped label clipped vertically: {lbl.text()!r}",
+                        )
+
+            # 8) Interactive KPI cards navigate directly to their target sections
+            window.dashboard_page.mode_card.clicked.emit()
+            QApplication.processEvents()
+            self.assertEqual(window.current_destination, NavDestination.PROTECTION)
+            window.dashboard_page.health_card.clicked.emit()
+            QApplication.processEvents()
+            self.assertEqual(window.current_destination, NavDestination.SETTINGS)
+            window.dashboard_page.incidents_card.clicked.emit()
+            QApplication.processEvents()
+            self.assertEqual(window.current_destination, NavDestination.ALERTS)
         finally:
             window.close()
             worker.shutdown()

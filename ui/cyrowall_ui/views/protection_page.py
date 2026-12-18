@@ -16,13 +16,13 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt, Signal
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QCheckBox,
     QDialog,
     QFileDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -54,7 +54,12 @@ from cyrowall_ui.viewmodels.protection import (
     validate_protect_root_input,
 )
 from cyrowall_ui.viewmodels.shell import StatusSeverity
-from cyrowall_ui.views.widgets import _repolish, make_plain_label
+from cyrowall_ui.views.widgets import (
+    KeyValueGrid,
+    _repolish,
+    configure_scroll_area,
+    make_plain_label,
+)
 
 _ROOTS_TABLE_HEADERS: tuple[str, ...] = (
     "Korunan Kök Etiketi (Redakte)",
@@ -106,8 +111,8 @@ class ProtectedRootsTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if (
-            orientation is Qt.Orientation.Horizontal
-            and role is Qt.ItemDataRole.DisplayRole
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.DisplayRole
             and 0 <= section < len(_ROOTS_TABLE_HEADERS)
         ):
             return _ROOTS_TABLE_HEADERS[section]
@@ -124,12 +129,12 @@ class ProtectedRootsTableModel(QAbstractTableModel):
         if row is None:
             return None
         col = index.column()
-        if role is Qt.ItemDataRole.DisplayRole:
+        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole):
             if col == 0:
                 return row.label
             if col == 1:
                 return f"{row.status_symbol} {row.status_text}"
-        if role is Qt.ItemDataRole.ToolTipRole:
+        if role == Qt.ItemDataRole.ToolTipRole:
             return (
                 f"Kök etiketi: {row.label} — "
                 "Tam dosya yolu IPC v1 sınırı gereği GUI'ye gönderilmez."
@@ -340,21 +345,21 @@ class ProtectRootDialog(QDialog):
 
         form_card = QFrame(self)
         form_card.setObjectName("SurfaceCard")
-        form = QFormLayout(form_card)
-        form.setContentsMargins(
+        form_wrap = QVBoxLayout(form_card)
+        form_wrap.setContentsMargins(
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_sm,
             DESIGN_TOKENS.space_md,
-            DESIGN_TOKENS.space_sm,
+            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_md,
         )
-        form.setSpacing(DESIGN_TOKENS.space_sm)
+        form = KeyValueGrid(form_card, key_min_width=155)
 
         self._label_edit = QLineEdit(form_card)
         self._label_edit.setMaxLength(MAX_IPC_LABEL_BYTES)
         self._label_edit.setPlaceholderText("Örn: Documents, Projects")
         self._label_edit.setAccessibleName("Korunan kök etiketi")
         self._label_edit.textChanged.connect(self._on_input_changed)
-        form.addRow(make_plain_label("Kök etiketi (redakte):"), self._label_edit)
+        form.add_row("Kök etiketi (redakte):", self._label_edit, center_vertically=True)
 
         path_row = QHBoxLayout()
         path_row.setSpacing(DESIGN_TOKENS.space_sm)
@@ -368,7 +373,8 @@ class ProtectRootDialog(QDialog):
         self._browse_btn.clicked.connect(self._on_browse_clicked)
         path_row.addWidget(self._path_edit, stretch=1)
         path_row.addWidget(self._browse_btn)
-        form.addRow(make_plain_label("Klasör yolu:"), path_row)
+        form.add_row("Klasör yolu:", path_row, center_vertically=True)
+        form_wrap.addWidget(form)
         layout.addWidget(form_card)
 
         # Validation status box
@@ -620,6 +626,50 @@ class UnprotectRootConfirmationDialog(QDialog):
         self._confirm_btn.setEnabled(checked)
 
 
+class ModeOptionCard(QFrame):
+    """Clickable, spacious option card wrapping a protection mode radio button and description."""
+
+    def __init__(
+        self,
+        radio: QRadioButton,
+        description_text: str,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("ModeOptionCard")
+        self._radio = radio
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_sm + 2,
+            DESIGN_TOKENS.space_md,
+            DESIGN_TOKENS.space_sm + 2,
+        )
+        layout.setSpacing(4)
+
+        radio.setObjectName("ModeRadio")
+        layout.addWidget(radio)
+
+        desc_wrap = QHBoxLayout()
+        desc_wrap.setContentsMargins(24, 0, 0, 0)
+        desc = make_plain_label(description_text, object_name="MutedCaption", word_wrap=True)
+        desc_wrap.addWidget(desc)
+        layout.addLayout(desc_wrap)
+
+    def set_selected(self, selected: bool) -> None:
+        self.setProperty("selected", "true" if selected else "false")
+        _repolish(self)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._radio.isEnabled():
+            self._radio.setChecked(True)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+
 class ProtectionPage(QWidget):
     """Phase 05 Protection Mode, Monitored Directories, and Read-Only Canary screen."""
 
@@ -639,7 +689,6 @@ class ProtectionPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
 
         self._scroll = QScrollArea(self)
-        self._scroll.setWidgetResizable(True)
         outer.addWidget(self._scroll)
 
         self._content = QWidget()
@@ -648,7 +697,7 @@ class ProtectionPage(QWidget):
             DESIGN_TOKENS.space_xl,
             DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_xl,
-            DESIGN_TOKENS.space_lg,
+            DESIGN_TOKENS.space_xl,
         )
         layout.setSpacing(DESIGN_TOKENS.space_lg)
 
@@ -656,7 +705,7 @@ class ProtectionPage(QWidget):
         header_row = QHBoxLayout()
         header_row.setSpacing(DESIGN_TOKENS.space_md)
         title_col = QVBoxLayout()
-        title_col.setSpacing(2)
+        title_col.setSpacing(4)
         self._heading = make_plain_label("⛨ Koruma", object_name="PageHeading", word_wrap=True)
         self._subtitle = make_plain_label("", object_name="MutedCaption", word_wrap=True)
         title_col.addWidget(self._heading)
@@ -665,8 +714,9 @@ class ProtectionPage(QWidget):
 
         self._refresh_btn = QPushButton("↻ Durumu Yenile")
         self._refresh_btn.setAccessibleName("Koruma durumunu yenile")
+        self._refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._refresh_btn.clicked.connect(self.refresh_requested.emit)
-        header_row.addWidget(self._refresh_btn)
+        header_row.addWidget(self._refresh_btn, alignment=Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(header_row)
 
         # Connection / stale / degraded state card
@@ -733,27 +783,25 @@ class ProtectionPage(QWidget):
         self._mode_group = QButtonGroup(self)
         self._mode_group.setExclusive(True)
         self._mode_radios: dict[OperationModeWire, QRadioButton] = {}
+        self._mode_cards: dict[OperationModeWire, ModeOptionCard] = {}
         for opt in MODE_OPTIONS:
-            radio = QRadioButton(f"{opt.symbol} {opt.title}")
+            radio = QRadioButton(f"{opt.symbol}  {opt.title}")
             radio.setAccessibleName(opt.title)
             radio.toggled.connect(
                 lambda checked, m=opt.mode: self._on_mode_radio_toggled(m, checked)
             )
             self._mode_group.addButton(radio)
             self._mode_radios[opt.mode] = radio
-            mode_layout.addWidget(radio)
-
-            desc = make_plain_label(
-                f"    {opt.description} — {opt.risk_note}",
-                object_name="MutedCaption",
-                word_wrap=True,
-            )
-            mode_layout.addWidget(desc)
+            card = ModeOptionCard(radio, f"{opt.description}\n{opt.risk_note}", mode_card)
+            self._mode_cards[opt.mode] = card
+            mode_layout.addWidget(card)
 
         mode_btn_row = QHBoxLayout()
+        mode_btn_row.setContentsMargins(0, DESIGN_TOKENS.space_xs, 0, 0)
         self._mode_lock_label = make_plain_label("", object_name="MutedCaption", word_wrap=True)
         mode_btn_row.addWidget(self._mode_lock_label, stretch=1)
         self._apply_mode_btn = QPushButton("Değişiklik Özeti ve Uygula (polkit)")
+        self._apply_mode_btn.setObjectName("PrimaryButton")
         self._apply_mode_btn.setAccessibleName("Seçilen koruma modunu özetle ve uygula")
         self._apply_mode_btn.setEnabled(False)
         self._apply_mode_btn.clicked.connect(self._on_apply_mode_clicked)
@@ -802,15 +850,22 @@ class ProtectionPage(QWidget):
         self._roots_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self._roots_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._roots_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._roots_table.setAlternatingRowColors(True)
+        self._roots_table.setShowGrid(False)
         self._roots_table.verticalHeader().setVisible(False)
+        self._roots_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        self._roots_table.verticalHeader().setDefaultSectionSize(38)
+        self._roots_table.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self._roots_table.horizontalHeader().setSectionResizeMode(
             0, QHeaderView.ResizeMode.Stretch
         )
         self._roots_table.horizontalHeader().setSectionResizeMode(
             1, QHeaderView.ResizeMode.ResizeToContents
         )
-        self._roots_table.setMinimumHeight(130)
-        self._roots_table.setMaximumHeight(220)
+        self._roots_table.setMinimumHeight(140)
+        self._roots_table.setMaximumHeight(240)
         self._roots_table.selectionModel().selectionChanged.connect(
             self._on_root_selection_changed
         )
@@ -820,7 +875,9 @@ class ProtectionPage(QWidget):
         roots_layout.addWidget(self._roots_empty_label)
 
         roots_btn_row = QHBoxLayout()
+        roots_btn_row.setSpacing(DESIGN_TOKENS.space_sm)
         self._add_root_btn = QPushButton("+ Klasör Ekle (polkit)")
+        self._add_root_btn.setObjectName("PrimaryButton")
         self._add_root_btn.setAccessibleName("Yeni korunan klasör ekle")
         self._add_root_btn.setEnabled(False)
         self._add_root_btn.clicked.connect(self._on_add_root_clicked)
@@ -886,7 +943,7 @@ class ProtectionPage(QWidget):
         layout.addWidget(cli_card)
 
         layout.addStretch(1)
-        self._scroll.setWidget(self._content)
+        configure_scroll_area(self._scroll, self._content)
 
     # Read-only properties for tests and parent window coordination
     @property
@@ -973,6 +1030,10 @@ class ProtectionPage(QWidget):
         self._set_radio_selection(target)
         self._update_action_buttons()
 
+    def _refresh_mode_card_styles(self, selected: OperationModeWire | None) -> None:
+        for m, card in self._mode_cards.items():
+            card.set_selected(selected is not None and m is selected)
+
     def _set_radio_selection(self, mode: OperationModeWire | None) -> None:
         self._syncing_radios = True
         try:
@@ -981,6 +1042,7 @@ class ProtectionPage(QWidget):
                 radio.setChecked(mode is not None and m is mode)
             self._mode_group.setExclusive(True)
             self._selected_draft_mode = mode
+            self._refresh_mode_card_styles(mode)
         finally:
             self._syncing_radios = False
 
@@ -988,6 +1050,7 @@ class ProtectionPage(QWidget):
         if self._syncing_radios or not checked:
             return
         self._selected_draft_mode = mode
+        self._refresh_mode_card_styles(mode)
         self._update_action_buttons()
 
     def _on_root_selection_changed(self) -> None:

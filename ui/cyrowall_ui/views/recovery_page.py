@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -45,7 +44,12 @@ from cyrowall_ui.viewmodels.recovery import (
     RecoveryTargetRowViewModel,
     SnapshotNoticeRowViewModel,
 )
-from cyrowall_ui.views.widgets import _repolish, make_plain_label
+from cyrowall_ui.views.widgets import (
+    KeyValueGrid,
+    _repolish,
+    configure_scroll_area,
+    make_plain_label,
+)
 
 _TARGET_HEADERS: tuple[str, ...] = (
     "Zaman",
@@ -113,8 +117,8 @@ class RecoveryTargetsTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if (
-            orientation is Qt.Orientation.Horizontal
-            and role is Qt.ItemDataRole.DisplayRole
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.DisplayRole
             and 0 <= section < len(_TARGET_HEADERS)
         ):
             return _TARGET_HEADERS[section]
@@ -176,8 +180,8 @@ class SnapshotNoticesTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         if (
-            orientation is Qt.Orientation.Horizontal
-            and role is Qt.ItemDataRole.DisplayRole
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.DisplayRole
             and 0 <= section < len(_SNAPSHOT_NOTICE_HEADERS)
         ):
             return _SNAPSHOT_NOTICE_HEADERS[section]
@@ -239,31 +243,33 @@ class RecoveryConfirmationDialog(QDialog):
         # Affected targets summary card
         target_card = QFrame(self)
         target_card.setObjectName("SurfaceCard")
-        form = QFormLayout(target_card)
-        form.setContentsMargins(
+        t_outer = QVBoxLayout(target_card)
+        t_outer.setContentsMargins(
             DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_md,
             DESIGN_TOKENS.space_md,
         )
-        form.setSpacing(DESIGN_TOKENS.space_xs)
-        form.addRow(make_plain_label("Etkilenecek Hedefler", object_name="SectionTitle"))
-        form.addRow(make_plain_label("Olay ID:"), make_plain_label(impact.incident_id, word_wrap=True))
-        form.addRow(make_plain_label("Süreç:"), make_plain_label(impact.process_comm_text, word_wrap=True))
-        form.addRow(
-            make_plain_label("Çalıştırılabilir:"),
+        t_outer.setSpacing(DESIGN_TOKENS.space_sm)
+        t_outer.addWidget(make_plain_label("Etkilenecek Hedefler", object_name="SectionTitle"))
+        form = KeyValueGrid(target_card, key_min_width=145)
+        form.add_row("Olay ID:", make_plain_label(impact.incident_id, word_wrap=True))
+        form.add_row("Süreç:", make_plain_label(impact.process_comm_text, word_wrap=True))
+        form.add_row(
+            "Çalıştırılabilir:",
             make_plain_label(impact.exe_basename_text, word_wrap=True),
         )
-        form.addRow(make_plain_label("Korunan kök:"), make_plain_label(impact.root_text, word_wrap=True))
-        form.addRow(
-            make_plain_label("Etkilenen dosya #:"),
+        form.add_row("Korunan kök:", make_plain_label(impact.root_text, word_wrap=True))
+        form.add_row(
+            "Etkilenen dosya #:",
             make_plain_label(impact.affected_files_text, word_wrap=True),
         )
-        form.addRow(
-            make_plain_label("Durdurma sahipliği:"),
+        form.add_row(
+            "Durdurma sahipliği:",
             make_plain_label(impact.ownership_text, word_wrap=True),
         )
-        form.addRow(make_plain_label(impact.affected_targets_summary, word_wrap=True))
+        t_outer.addWidget(form)
+        t_outer.addWidget(make_plain_label(impact.affected_targets_summary, word_wrap=True))
         layout.addWidget(target_card)
 
         # Irreversible effects card
@@ -387,16 +393,15 @@ class RecoveryPage(QWidget):
         outer.setSpacing(0)
 
         scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
         container = QWidget()
         root = QVBoxLayout(container)
         root.setContentsMargins(
             DESIGN_TOKENS.space_xl,
             DESIGN_TOKENS.space_lg,
             DESIGN_TOKENS.space_xl,
-            DESIGN_TOKENS.space_lg,
+            DESIGN_TOKENS.space_xl,
         )
-        root.setSpacing(DESIGN_TOKENS.space_md)
+        root.setSpacing(DESIGN_TOKENS.space_lg)
 
         # Header row
         header_row = QHBoxLayout()
@@ -517,10 +522,16 @@ class RecoveryPage(QWidget):
         self._targets_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._targets_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._targets_table.setAlternatingRowColors(True)
+        self._targets_table.setShowGrid(False)
         self._targets_table.verticalHeader().setVisible(False)
-        self._targets_table.setMinimumHeight(130)
-        self._targets_table.setMaximumHeight(200)
+        self._targets_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        self._targets_table.verticalHeader().setDefaultSectionSize(38)
+        self._targets_table.setMinimumHeight(140)
+        self._targets_table.setMaximumHeight(220)
         self._targets_table.horizontalHeader().setStretchLastSection(True)
+        self._targets_table.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self._targets_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         sel_model = self._targets_table.selectionModel()
         if sel_model is not None:
@@ -553,6 +564,7 @@ class RecoveryPage(QWidget):
         self._resume_block_label.setVisible(False)
 
         self._resume_btn = QPushButton("▶ Süreci Kurtar / Devam Ettir (Backend + polkit)", self._impact_box)
+        self._resume_btn.setObjectName("PrimaryButton")
         self._resume_btn.setAccessibleName("Seçili askıdaki süreci backend doğrulamasıyla kurtar")
         self._resume_btn.setVisible(False)
         self._resume_btn.setEnabled(False)
@@ -625,10 +637,16 @@ class RecoveryPage(QWidget):
         self._snapshot_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self._snapshot_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._snapshot_table.setAlternatingRowColors(True)
+        self._snapshot_table.setShowGrid(False)
         self._snapshot_table.verticalHeader().setVisible(False)
-        self._snapshot_table.setMinimumHeight(110)
-        self._snapshot_table.setMaximumHeight(180)
+        self._snapshot_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        self._snapshot_table.verticalHeader().setDefaultSectionSize(38)
+        self._snapshot_table.setMinimumHeight(120)
+        self._snapshot_table.setMaximumHeight(200)
         self._snapshot_table.horizontalHeader().setStretchLastSection(True)
+        self._snapshot_table.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self._snapshot_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self._snapshot_table.setVisible(False)
         sn_layout.addWidget(self._snapshot_table)
@@ -670,7 +688,7 @@ class RecoveryPage(QWidget):
         root.addWidget(cli_card)
         root.addStretch(1)
 
-        scroll.setWidget(container)
+        configure_scroll_area(scroll, container)
         outer.addWidget(scroll)
 
     @property
@@ -771,21 +789,20 @@ class RecoveryPage(QWidget):
                     make_plain_label(item.category, object_name="SectionTitle", word_wrap=True)
                 )
             row_frame = QFrame(self._cli_items_host)
-            row_frame.setObjectName("StateCard")
-            row_frame.setProperty("severity", "neutral")
+            row_frame.setObjectName("CliCommandCard")
             r_layout = QHBoxLayout(row_frame)
             r_layout.setContentsMargins(
+                DESIGN_TOKENS.space_md,
                 DESIGN_TOKENS.space_sm,
-                DESIGN_TOKENS.space_xs,
+                DESIGN_TOKENS.space_md,
                 DESIGN_TOKENS.space_sm,
-                DESIGN_TOKENS.space_xs,
             )
-            r_layout.setSpacing(DESIGN_TOKENS.space_sm)
+            r_layout.setSpacing(DESIGN_TOKENS.space_md)
 
             txt_col = QVBoxLayout()
-            txt_col.setSpacing(2)
-            txt_col.addWidget(make_plain_label(item.title, word_wrap=True))
-            cmd_lbl = make_plain_label(item.command, object_name="SectionTitle", word_wrap=True)
+            txt_col.setSpacing(4)
+            txt_col.addWidget(make_plain_label(item.title, object_name="SectionTitle", word_wrap=True))
+            cmd_lbl = make_plain_label(item.command, object_name="CodeTextLabel", word_wrap=True)
             cmd_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             txt_col.addWidget(cmd_lbl)
             txt_col.addWidget(make_plain_label(item.note, object_name="MutedCaption", word_wrap=True))
@@ -794,8 +811,9 @@ class RecoveryPage(QWidget):
             copy_btn = QPushButton("📋 Kopyala", row_frame)
             copy_btn.setAccessibleName(f"Komutu kopyala: {item.title}")
             copy_btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+            copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             copy_btn.clicked.connect(lambda _checked=False, c=item.command: self._copy_cli_command(c))
-            r_layout.addWidget(copy_btn)
+            r_layout.addWidget(copy_btn, alignment=Qt.AlignmentFlag.AlignVCenter)
             self._cli_items_layout.addWidget(row_frame)
 
     def apply_view_model(self, vm: RecoveryPageViewModel) -> None:
