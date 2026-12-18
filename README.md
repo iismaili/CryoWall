@@ -73,9 +73,36 @@ Her alarm ayrıca **kanıta dayalı kaynak atfı** üretir: şüpheli sürecin d
 
 ---
 
-## 5. Kurulum ve indirme güvenliği (Fedora)
+## 5. Kurulum ve ilk başlatma (Fedora)
 
-İndirmeler **yalnızca HTTPS üzerinden ve imzalı sürüm deposundan** yapılmalıdır. Paket kurulmadan önce ayrık OpenPGP imzası ve `SHA256SUMS` dosyası doğrulanır (ayrıntılar: [docs/INSTALL_FEDORA.md](./docs/INSTALL_FEDORA.md)):
+> **Gereksinimler:** Fedora Linux Workstation 41–45 (KDE Plasma / GNOME, Linux 6.2+, `x86_64` veya `aarch64`). SELinux `Enforcing`, Secure Boot ve kernel lockdown kapatılmaz. Varsayılan kurulum modu her zaman **`ALERT_ONLY`**, korunan klasör listesi boştur ve servis kurulumda otomatik başlamaz (`90-cyrowall.preset`). Ayrıntılı kılavuz: [docs/INSTALL_FEDORA.md](./docs/INSTALL_FEDORA.md).
+
+### 5.1 Kaynak koddan Fedora RPM derleyip kurma (Önerilen)
+
+Rust araç zinciri (`rust-toolchain.toml` ile sabitlenmiş `1.100.1`, ör. `rustup` üzerinden) ve Fedora paketleme araçları kuruluysa paketi yerel olarak derleyip kurabilirsiniz:
+
+```bash
+# 1) Depoyu klonlayın
+git clone https://github.com/iismaili/CryoWall.git
+cd CryoWall
+
+# 2) Fedora RPM ve SELinux paketleme araçlarını kurun
+sudo dnf install -y rpm-build rpmlint policycoreutils checkpolicy python3
+
+# 3) Kilitli Cargo bağımlılıklarını yerel önbelleğe çekin
+cargo fetch --locked
+
+# 4) Çevrimdışı, tekrarlanabilir RPM + CycloneDX SBOM derleyin ve doğrulayın
+bash scripts/build_fedora_rpm.sh /tmp/cyrowall-rpm-dist
+python3 scripts/verify_rpm_package.py /tmp/cyrowall-rpm-dist/cyrowall-*.rpm
+
+# 5) Oluşan RPM paketini kurun
+sudo dnf install /tmp/cyrowall-rpm-dist/cyrowall-*.rpm
+```
+
+### 5.2 İmzalı sürüm paketinden kurma (HTTPS + OpenPGP)
+
+Hazır sürüm paketleri **yalnızca HTTPS üzerinden ve imzalı sürüm deposundan** indirilmeli; kurulumdan önce ayrık OpenPGP imzası ve `SHA256SUMS` özeti doğrulanmalıdır:
 
 ```bash
 # 1) Sürüm imzalama genel anahtarını içe aktarın ve parmak izini doğrulayın
@@ -87,17 +114,48 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 gpg --verify cyrowall-0.1.0-1.fc45.x86_64.rpm.asc cyrowall-0.1.0-1.fc45.x86_64.rpm
 sha256sum -c SHA256SUMS
 
-# 3) Kurulum ve açık onayla servis başlatma (varsayılan: ALERT_ONLY, korunan klasör boş)
+# 3) RPM paketini kurun
 sudo dnf install ./cyrowall-0.1.0-1.fc45.x86_64.rpm
+```
+
+### 5.3 Kaynaktan doğrudan Cargo ile derleme ve test (geliştirici)
+
+Sistem geneli RPM kurmadan ikilileri derlemek ve test paketini çalıştırmak için:
+
+```bash
+cargo build --release --locked --features fanotify
+cargo test --workspace --locked
+```
+
+Derlenen ikililer `target/release/` altında oluşur: `cyrowalld`, `cyrowallctl`, `cyrowall-agent`.
+
+### 5.4 İlk başlatma, korunan klasör ekleme ve acil kurtarma
+
+```bash
+# 1) Varsayılan yapılandırmayı doğrulayın (ALERT_ONLY, korunan klasör boş)
+sudo cyrowallctl check-config /etc/cyrowall/cyrowall.toml
+
+# 2) Servisi açık onayla etkinleştirin ve başlatın
 sudo systemctl enable --now cyrowalld.service
 systemctl --user enable --now cyrowall-agent.service   # isteğe bağlı masaüstü bildirimi
 
-# 4) Korunacak klasörü açıkça ekleyin ve sağlık kontrolü yapın
+# 3) Korunacak klasörü açıkça ekleyin ve sağlık kontrolü yapın
 cyrowallctl protect "$HOME/Documents" --label Documents --confirm
+cyrowallctl status
 sudo cyrowallctl health-check --require-daemon
 ```
 
-> Kaldırma (`sudo dnf remove cyrowall`) kullanıcı dosyalarını, yapılandırmayı, olay günlüğünü veya Btrfs snapshot'larını sessizce silmez; ayrı onaylı temizleme için [docs/UNINSTALL.md](./docs/UNINSTALL.md) belgesine bakın.
+- **İlk kullanım önerisi:** Başlangıçta `ALERT_ONLY` modunda kalarak günlük iş akışınızda yanlış pozitif olmadığını doğrulayın.
+- **Süreç askıya alma (`SUSPEND`) modunu açmak (isteğe bağlı):** Yalnızca açık risk onayıyla etkinleştirilir:
+  ```bash
+  cyrowallctl mode suspend --confirm --confirm-suspend-risk
+  ```
+- **Acil kurtarma (daemon kapalıyken bile çalışır):** Askıya alınmış bir süreci doğrulayıp devam ettirmek için:
+  ```bash
+  sudo cyrowallctl emergency-status
+  sudo cyrowallctl emergency-resume <INCIDENT_ID> --confirm
+  ```
+- **Kaldırma:** `sudo dnf remove cyrowall` kullanıcı dosyalarını, `/etc/cyrowall/` yapılandırmasını, olay günlüğünü veya Btrfs snapshot'larını sessizce silmez; ayrı onaylı temizleme için [docs/UNINSTALL.md](./docs/UNINSTALL.md) belgesine bakın.
 
 ---
 
