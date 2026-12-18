@@ -1,211 +1,156 @@
-# CyroWall — Linux Masaüstü Fidye Yazılımı Erken Müdahale Kalkanı
+# CyroWall
 
-**Sürüm:** `0.1.0` · **Hedef platform:** Fedora Workstation 41–45 (birincil hedef: KDE Plasma / GNOME, `x86_64` / `aarch64`)  
-**Proje türü:** Yerel, açık kaynaklı, davranış tabanlı uç nokta erken müdahale kalkanı  
-**Lisans:** `MIT OR Apache-2.0` ([LICENSE-MIT](./LICENSE-MIT), [LICENSE-APACHE](./LICENSE-APACHE); opsiyonel eBPF kaynağı `Dual MIT/GPL`, [ADR-009](./docs/adr/ADR-009-lisans-ve-ebpf-gpl-uyumu.md) · [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md))  
-**Belgeler:** [Kullanıcı Rehberi](./docs/USER_GUIDE.md) · [Fedora Kurulum](./docs/INSTALL_FEDORA.md) · [Güvenlik Politikası](./SECURITY.md) · [Gizlilik (KVKK/GDPR)](./PRIVACY.md) · [İddia Defteri](./docs/CLAIMS_LEDGER.md) · [Bilinen Sınırlamalar](./docs/KNOWN_LIMITATIONS.md) · [Katkı](./CONTRIBUTING.md) · [Geliştirici Rehberi](./docs/DEVELOPMENT.md)  
-**Durum:** `v0.1.0` — uygulama, Fedora paketleme, uyum paketi, iddia defteri, statik site ve release kontrolleri hazır (bkz. [CHANGELOG.md](./CHANGELOG.md), [docs/RELEASE_NOTES_v0.1.0.md](./docs/RELEASE_NOTES_v0.1.0.md), [docs/RELEASE_CHECKLIST.md](./docs/RELEASE_CHECKLIST.md))
+**Local-first, behavioral ransomware early-intervention shield for the Linux desktop.**
 
----
+![Version](https://img.shields.io/badge/version-0.1.0-blue)
+![Platform](https://img.shields.io/badge/Fedora-41--45-3c6eb4)
+![Core](https://img.shields.io/badge/core-Rust-dea584)
+![GUI](https://img.shields.io/badge/optional%20GUI-PySide6%20%28Qt%206%29-41cd52)
+![License](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-green)
 
-## 1. Projenin amacı ve kapsamı
+CyroWall monitors user-selected folders on Linux desktops using `fanotify`, canary files, verified process identity, and multi-signal behavioral scoring. It alerts immediately by default (`ALERT_ONLY`) and, only when explicitly opted in (`SUSPEND`), reversibly pauses suspicious processes with `SIGSTOP` via `pidfd` while producing evidence-based source attribution.
 
-CyroWall, Linux masaüstünde kullanıcının açıkça seçtiği klasörlerde kısa sürede gerçekleşen şüpheli toplu dosya değişikliklerini tespit etmeyi; canary dosyaları, `fanotify` dosya olayları, süreç kimliği ve çoklu davranış sinyallerini birleştirerek açıklanabilir risk puanı üretmeyi; yalnızca kullanıcının açık onayıyla etkinleştirilen `SUSPEND` modunda şüpheli süreci geri alınabilir `SIGSTOP` ile askıya alıp kullanıcıyı bilgilendirmeyi hedefler.
-
-Her alarm ayrıca **kanıta dayalı kaynak atfı** üretir: şüpheli sürecin doğrulanmış yürütülebilir dosyası, üst süreç zinciri (salt bağlam), oturum/cgroup/namespace bilgisi ve başlatılma ipuçları bir güven düzeyiyle sunulur. Kanıt yetersizse CyroWall tahmin yürütmez, `unknown` bildirir ve otomatik müdahale yapmaz.
-
-> **Kapsam sınırı:** CyroWall bir antivirüs, çevrimdışı yedekleme çözümü veya kurumsal EDR yerine geçmez; sıfır veri kaybı veya tüm fidye yazılımlarını %100 durdurma garantisi vermez. Ayrıntılar için [docs/KNOWN_LIMITATIONS.md](./docs/KNOWN_LIMITATIONS.md) belgesine bakın.
+> **Scope & Honesty:** CyroWall is an early-intervention defense layer — **not** an antivirus, offline backup replacement, or enterprise EDR. **No zero data loss** or 100% detection guarantee is claimed. See [Known Limitations](./docs/KNOWN_LIMITATIONS.md) and the [Threat Model](./docs/THREAT_MODEL.md).
 
 ---
 
-## 2. İlk sürüm için mimari kararlar
+## Highlights
 
-- **eBPF zorunlu değildir (`ADR-001`, `ADR-002`).** Temel katman Rust daemon (`cyrowalld`) + Linux `fanotify` gözlem adaptörüdür. Opsiyonel `libbpf CO-RE` eBPF telemetrisi varsayılan olarak kapalıdır ve çekirdek/BTF/SELinux/lockdown uyumlu değilse görünür hata koduyla (`CYROWALL-E3002`) `fanotify`-only moda düşer.
-- **eBPF yalnızca gözlem/telemetri katmanıdır.** eBPF programı hiçbir zaman sinyal göndermez; olayları sınırlı ring buffer (`1 MiB`) ile kullanıcı alanına taşır.
-- **İki ayrı yol (`ADR-008`).** Gözlem olayları (`FAN_CLOSE_WRITE`, rename/delete) ile isteğe bağlı izin kararları (`FAN_OPEN_PERM`) ayrılmıştır; izin yolunda zaman aşımı, eşzamanlılık sınırı ve circuit-breaker fail-open koruması uygulanır.
-- **Varsayılan politika `ALERT_ONLY`.** Kurulumda hiçbir süreç otomatik durdurulmaz ve korunan klasör listesi boştur. `SUSPEND` modu açık kullanıcı risk onayı (`--confirm --confirm-suspend-risk`) gerektirir; `SIGKILL`, otomatik dosya silme/karantina ve otomatik geri yazım MVP dışındadır.
-- **Sinyal güvenliği (`ADR-007`, `ADR-010`).** Mümkünse `pidfd_open(2)` / `pidfd_send_signal(2)` kullanılır; PID yeniden kullanımına karşı süreç başlangıç zamanı (`starttime`) ve yürütülebilir kimliği doğrulanır.
-- **Entropi tek başına karar ölçütü değildir.** Sıcak yol dışında, dosya başına sınırlı örnekleme (`<= 16 KiB`, varsayılan `4 KiB`, ham içerik `0 B` saklanır) ve dosya türü/magic-byte bağlamıyla ek sinyal olarak kullanılır.
-- **Snapshot yedekleme değildir (`ADR-006`).** Opsiyonel Btrfs salt-okunur (RO) snapshot katmanı ek yerel kurtarma yardımcısıdır; sıfır veri kaybı garantisi vermez ve iki aşamalı manuel onaylı geri yükleme planı üretir.
-- **Yerel LLM varsayılan kapalıdır (`ADR-014`).** Tespit/müdahale kararı vermez; yalnızca redakte metaveriyi açıklayan isteğe bağlı ve ağsız (`unshare -r -n`) bir alt süreçtir. Varsayılan açıklayıcı `0` token maliyetli deterministik şablondur.
-- **Süreç kimliği olay anında yakalanır.** Linux `6.2+` çekirdeklerde `FAN_REPORT_PIDFD` desteklenir; daha eski çekirdeklerde `/proc/<pid>/stat` + `exe` doğrulamalı güvenli düşüş uygulanır.
-- **Ayrıcalık ayrımı (`ADR-003`).** `cyrowalld` sertleştirilmiş sistem servisi (`1.9 OK :-)`, `PrivateNetwork=yes`, `AF_UNIX`), `cyrowall-agent` sıfır-capability kullanıcı oturumu servisi (`1.0 OK :-)`) olarak çalışır; ajan kapalı veya çökmüş olsa da daemon ve `cyrowallctl` çalışmaya devam eder.
-- **Performans ve bellek tavanı.** Sıcak yol sabit bellekli (`BoundedLruTable`, `BoundedRingQueue`) tutulur; ağır işler (SHA-256, entropi, atıf, snapshot, LLM) sıcak yol dışında çalışır.
+- **Safe by default:** Installs disabled (`90-cyrowall.preset`), starts in `ALERT_ONLY` mode with zero protected folders, and requires explicit user risk confirmation before enabling `SUSPEND`.
+- **Reversible, identity-verified intervention:** Uses `pidfd_open(2)` / `pidfd_send_signal(2)` with process `starttime` and executable verification against PID reuse; `SIGKILL`, auto-quarantine, and auto-overwrite are intentionally excluded.
+- **Evidence-based source attribution:** Reports verified executable, parent context, session/cgroup/namespace metadata, and a confidence score — defaulting to `unknown` rather than guessing.
+- **Privilege-separated & offline-first:** Hardened `cyrowalld` system daemon (`PrivateNetwork=yes`, `systemd` score `1.9 OK :-)`) + zero-capability user agent (`1.0 OK :-)`) + optional unprivileged desktop GUI (`cyrowall-ui`, never runs as root). Zero cloud telemetry or file content exfiltration.
+- **CLI first, optional desktop GUI:** Full day-to-day management and daemon-free emergency recovery live in `cyrowallctl`. The optional PySide6 GUI (`cyrowall-ui`) connects strictly over local `AF_UNIX` IPC v1; closing or removing the GUI never interrupts daemon protection.
+- **Optional layers (all off by default):** `libbpf CO-RE` telemetry (`Dual MIT/GPL`, telemetry-only), Btrfs read-only snapshots (local helper, not a backup), and a network-isolated local LLM alert explainer.
 
 ---
 
-## 3. Teknoloji yığını ve bileşenler
+## Architecture
 
-| Bileşen / Katman | Uygulama | Güvenlik / Sorumluluk Sınırı |
+| Component | Implementation | Trust Boundary |
 |---|---|---|
-| Ana daemon | Rust (`cyrowalld`) | Ayrıcalıklı sistem servisi (`systemd` `1.9 OK :-)`, `AF_UNIX`, `PrivateNetwork=yes`) |
-| Dosya olayları | Linux `fanotify` (`cyrowall-platform`) | Gözlem varsayılan; izin denetimi ayrı opt-in |
-| Opsiyonel çekirdek telemetrisi | C + `libbpf CO-RE` (`bpf/`) | `Dual MIT/GPL`, 96 B `v1` ABI, salt-telemetri |
-| IPC ve yetkilendirme | Unix Domain Socket `v1` + `SO_PEERCRED` + `polkit` | `<= 4096 B` çerçeve, hız sınırı, fail-closed `pkcheck` |
-| CLI ve acil kurtarma | Rust (`cyrowallctl`) | Günlük yönetim + daemon'sız `emergency-status` / `emergency-resume` |
-| Kullanıcı oturumu ajanı | Rust (`cyrowall-agent`, `systemd --user`) | Sıfır capability (`1.0 OK :-)`), yalnızca redakte D-Bus bildirimleri |
-| Kalıcı kayıt | Hash zincirli WAL JSONL (`/var/lib/cyrowall/`) | `0700`/`0600` `root:root`, `fsync`, 0 B dosya içeriği |
-| Tedarik zinciri | `Cargo.lock`, `cargo deny`, `cargo audit`, CycloneDX 1.5 SBOM | 97 bileşenli deterministik çevrimdışı SBOM + OpenPGP/SHA-256 doğrulama |
+| Core daemon | Rust (`cyrowalld`) | Privileged `systemd` service (`1.9 OK :-)`, `PrivateNetwork=yes`, `AF_UNIX`) |
+| File observer | Linux `fanotify` (`cyrowall-platform`) | Passive observation default; permission gating opt-in with fail-open breaker |
+| CLI & recovery | Rust (`cyrowallctl`) | First-class admin CLI + daemon-free `emergency-status` / `emergency-resume` |
+| Session agent | Rust (`cyrowall-agent`, `systemd --user`) | Zero-capability (`1.0 OK :-)`) redacted D-Bus desktop notifications |
+| Optional GUI | Python 3 + PySide6 (`cyrowall-ui`, `noarch` RPM) | Unprivileged thin client (`euid != 0`), local IPC v1 only, zero shell/signal calls |
+| Optional eBPF | C + `libbpf CO-RE` (`bpf/`) | Telemetry-only (`1 MiB` ring buffer), safe fallback to `fanotify`-only |
+| Audit journal | Hash-chained WAL JSONL (`/var/lib/cyrowall/`) | `0700`/`0600` `root:root`, `fsync`, `0 B` file contents stored |
 
 ---
 
-## 4. Güven sınırları ve değişmezler
+## Quick Start (Fedora 41–45)
 
-1. CyroWall yalnızca kullanıcının açıkça seçtiği koruma alanlarında çalışır.
-2. Koruma kapalıysa dosya erişimini engellemez; salt gözlem modunda bile açık durum göstergesi sunar.
-3. Bilinmeyen/yanlış tanınan bir süreçte otomatik müdahale yapılmaz.
-4. Varsayılan mod hiçbir süreci durdurmaz. Müdahale modu kullanıcı tarafından etkinleştirilir.
-5. Daemon; PID doğrulaması, süreç başlangıç zamanı ve süreç yolu doğrulanmadan sinyal göndermez.
-6. `SIGSTOP` geri alınabilir olmalıdır; kullanıcı `Resume` işlemini yapabilmeli ve servis yeniden başladığında askıda kalmış CyroWall olayları raporlanmalıdır.
-7. Her suspend işlemi kalıcı ve bütünlüğü korunan bir incident kaydına bağlanır. `SIGCONT` başka bir nedenle durdurulmuş süreci de etkileyebileceğinden otomatik resume yapılmaz; süreç kimliği/durumu gösterilir ve kullanıcı onayı alınır. Acil kurtarma komutu daemon/UI arızasında da kullanılabilecek şekilde tasarlanır.
-8. Sistem kritik süreçleri, CyroWall'un kendisi, init/systemd, masaüstü oturumu ve açık allowlist'teki süreçler varsayılan olarak otomatik durdurulmaz.
-9. Olay kuyruğu taşması, daemon çökmesi veya eBPF yüklenememesi sessiz başarısızlık değildir; görünür hata ve güvenli fallback gerekir.
-10. Snapshot ve log dizinleri normal kullanıcı süreçlerinin doğrudan yazamayacağı şekilde korunur.
-11. Dosya içerikleri, kullanıcı belgeleri, tam komut satırları veya özel veriler buluta gönderilmez. Ağ bağlantısı varsayılan olarak yoktur.
-12. Yerel LLM hiçbir zaman tek başına `STOP`, `CONT`, `KILL` veya snapshot kararı vermez.
-13. Proje gerçek dosyalar üzerinde saldırı simülasyonu yapmaz; testler ayrı VM ve sentetik veriyle yürütülür.
-14. CyroWall; root yetkisi kazanmış saldırgana, kernel/firmware kompromisine veya CyroWall'un ayrıcalıklı daemon'ının ele geçirilmesine karşı mutlak koruma iddiasında bulunmaz. Bu sınırlar tehdit modelinde açıkça yazılır.
-15. Kullanıcı korumayı durdurduğunda aktif permission-gating kaldırılır ve CyroWall'un askıya aldığı süreçleri güvenli biçimde devam ettirmeye yarayan kurtarma akışı görünür kalır.
-16. Kaynak atfı kanıta dayanır ve güven düzeyi taşır; süreç adı/yolu/komut satırı güvenilmeyen girdidir. Yetersiz kanıtta sonuç `unknown` olur; yanlış sürece atıf yapılmaz.
-17. Aynı kullanıcı yetkisindeki saldırgan CyroWall'un durdurduğu sürece `SIGCONT` gönderebilir veya kullanıcı alanı bileşenlerini sonlandırabilir. Bu nedenle koruma bileşenleri ayrıcalıklı servis olarak çalışır; beklenmeyen devam etme girişimi izlenir ve görünür alarm üretir.
-18. Performans bütçesi aşımı, olay kaybı ve kaynak sınırı (CPU/RSS) sessiz değildir; görünür durum olarak raporlanır.
-19. CyroWall kendini ağdan güncellemez, gelen ağ bağlantısı dinlemez ve kullanıcı verisini silmeden önce açık onay ister. Kişisel veri işleme KVKK/GDPR ilkelerine (veri minimizasyonu, amaç sınırlaması, saklama süresi, silme hakkı) uyar.
+> **Requirements:** Fedora Workstation 41–45 (KDE Plasma / GNOME, Linux 6.2+, `x86_64` or `aarch64`), SELinux `Enforcing` kept enabled. Detailed guide: [docs/INSTALL_FEDORA.md](./docs/INSTALL_FEDORA.md).
 
----
-
-## 5. Kurulum ve ilk başlatma (Fedora)
-
-> **Gereksinimler:** Fedora Linux Workstation 41–45 (KDE Plasma / GNOME, Linux 6.2+, `x86_64` veya `aarch64`). SELinux `Enforcing`, Secure Boot ve kernel lockdown kapatılmaz. Varsayılan kurulum modu her zaman **`ALERT_ONLY`**, korunan klasör listesi boştur ve servis kurulumda otomatik başlamaz (`90-cyrowall.preset`). Ayrıntılı kılavuz: [docs/INSTALL_FEDORA.md](./docs/INSTALL_FEDORA.md).
-
-### 5.1 Kaynak koddan Fedora RPM derleyip kurma (Önerilen)
-
-Rust araç zinciri (`rust-toolchain.toml` ile sabitlenmiş `1.100.1`, ör. `rustup` üzerinden) ve Fedora paketleme araçları kuruluysa paketi yerel olarak derleyip kurabilirsiniz:
+### 1. Build & Install RPMs from Source
 
 ```bash
-# 1) Depoyu klonlayın
 git clone https://github.com/iismaili/CryoWall.git
 cd CryoWall
 
-# 2) Fedora RPM ve SELinux paketleme araçlarını kurun
-sudo dnf install -y rpm-build rpmlint policycoreutils checkpolicy python3
+# Install Fedora RPM, SELinux, and desktop packaging tools
+sudo dnf install -y rpm-build rpmlint policycoreutils checkpolicy \
+  python3 python3-rpm-macros desktop-file-utils
 
-# 3) Kilitli Cargo bağımlılıklarını yerel önbelleğe çekin
+# Fetch locked Cargo dependencies and build offline RPMs + CycloneDX SBOM
 cargo fetch --locked
-
-# 4) Çevrimdışı, tekrarlanabilir RPM + CycloneDX SBOM derleyin ve doğrulayın
 bash scripts/build_fedora_rpm.sh /tmp/cyrowall-rpm-dist
-python3 scripts/verify_rpm_package.py /tmp/cyrowall-rpm-dist/cyrowall-*.rpm
+python3 scripts/verify_rpm_package.py \
+  /tmp/cyrowall-rpm-dist/cyrowall-0.1.0-*.rpm \
+  --ui-rpm /tmp/cyrowall-rpm-dist/cyrowall-ui-0.1.0-*.noarch.rpm
 
-# 5) Oluşan RPM paketini kurun
-sudo dnf install /tmp/cyrowall-rpm-dist/cyrowall-*.rpm
+# Install CLI + daemon only (no Qt/PySide6 dependency)
+sudo dnf install /tmp/cyrowall-rpm-dist/cyrowall-0.1.0-*.rpm
+
+# Or include the optional desktop GUI subpackage
+sudo dnf install /tmp/cyrowall-rpm-dist/cyrowall-0.1.0-*.rpm \
+                 /tmp/cyrowall-rpm-dist/cyrowall-ui-0.1.0-*.noarch.rpm
 ```
 
-### 5.2 İmzalı sürüm paketinden kurma (HTTPS + OpenPGP)
-
-Hazır sürüm paketleri **yalnızca HTTPS üzerinden ve imzalı sürüm deposundan** indirilmeli; kurulumdan önce ayrık OpenPGP imzası ve `SHA256SUMS` özeti doğrulanmalıdır:
-
-```bash
-# 1) Sürüm imzalama genel anahtarını içe aktarın ve parmak izini doğrulayın
-gpg --import cyrowall-release-signing-key.pub
-gpg --fingerprint
-
-# 2) Ayrık OpenPGP imzalarını ve SHA-256 özetlerini doğrulayın
-gpg --verify SHA256SUMS.asc SHA256SUMS
-gpg --verify cyrowall-0.1.0-1.fc45.x86_64.rpm.asc cyrowall-0.1.0-1.fc45.x86_64.rpm
-sha256sum -c SHA256SUMS
-
-# 3) RPM paketini kurun
-sudo dnf install ./cyrowall-0.1.0-1.fc45.x86_64.rpm
-```
-
-### 5.3 Kaynaktan doğrudan Cargo ile derleme ve test (geliştirici)
-
-Sistem geneli RPM kurmadan ikilileri derlemek ve test paketini çalıştırmak için:
+<details>
+<summary><strong>Developer build & test (without installing RPMs)</strong></summary>
 
 ```bash
+# Rust core, daemon, agent & CLI
 cargo build --release --locked --features fanotify
 cargo test --workspace --locked
+
+# Optional PySide6 desktop GUI tests (headless Qt 6 + live sandbox daemon)
+QT_QPA_PLATFORM=offscreen PYTHONPATH=ui python3 -m unittest discover -s ui/tests -v
+
+# Run unprivileged local GUI against a running daemon
+./ui/bin/cyrowall-ui
 ```
 
-Derlenen ikililer `target/release/` altında oluşur: `cyrowalld`, `cyrowallctl`, `cyrowall-agent`.
+</details>
 
-### 5.4 İlk başlatma, korunan klasör ekleme ve acil kurtarma
+### 2. Enable, Protect a Folder & Launch
 
 ```bash
-# 1) Varsayılan yapılandırmayı doğrulayın (ALERT_ONLY, korunan klasör boş)
+# Validate default config (ALERT_ONLY, empty protected roots)
 sudo cyrowallctl check-config /etc/cyrowall/cyrowall.toml
 
-# 2) Servisi açık onayla etkinleştirin ve başlatın
+# Enable and start the daemon (and optional desktop notification agent)
 sudo systemctl enable --now cyrowalld.service
-systemctl --user enable --now cyrowall-agent.service   # isteğe bağlı masaüstü bildirimi
+systemctl --user enable --now cyrowall-agent.service
 
-# 3) Korunacak klasörü açıkça ekleyin ve sağlık kontrolü yapın
+# Explicitly add a folder to protect and verify health
 cyrowallctl protect "$HOME/Documents" --label Documents --confirm
 cyrowallctl status
 sudo cyrowallctl health-check --require-daemon
+
+# Optional: launch the unprivileged desktop GUI (or open "CyroWall" from app menu)
+cyrowall-ui
 ```
 
-- **İlk kullanım önerisi:** Başlangıçta `ALERT_ONLY` modunda kalarak günlük iş akışınızda yanlış pozitif olmadığını doğrulayın.
-- **Süreç askıya alma (`SUSPEND`) modunu açmak (isteğe bağlı):** Yalnızca açık risk onayıyla etkinleştirilir:
-  ```bash
-  cyrowallctl mode suspend --confirm --confirm-suspend-risk
-  ```
-- **Acil kurtarma (daemon kapalıyken bile çalışır):** Askıya alınmış bir süreci doğrulayıp devam ettirmek için:
-  ```bash
-  sudo cyrowallctl emergency-status
-  sudo cyrowallctl emergency-resume <INCIDENT_ID> --confirm
-  ```
-- **Kaldırma:** `sudo dnf remove cyrowall` kullanıcı dosyalarını, `/etc/cyrowall/` yapılandırmasını, olay günlüğünü veya Btrfs snapshot'larını sessizce silmez; ayrı onaylı temizleme için [docs/UNINSTALL.md](./docs/UNINSTALL.md) belgesine bakın.
+### 3. Opt-in `SUSPEND` Mode & Emergency Recovery
+
+Start in `ALERT_ONLY` to verify zero false positives in your workflow. Enable reversible process suspension only with explicit risk confirmation:
+
+```bash
+cyrowallctl mode suspend --confirm --confirm-suspend-risk
+```
+
+If a process is suspended — even if `cyrowalld` or the GUI is stopped — recover directly via CLI:
+
+```bash
+sudo cyrowallctl emergency-status
+sudo cyrowallctl emergency-resume <INCIDENT_ID> --confirm
+```
 
 ---
 
-## 6. Ölçülen performans ve doğrulama özeti
+## Verified Benchmarks & Security Checks
 
-Aşağıdaki tüm değerler [docs/CLAIMS_LEDGER.md](./docs/CLAIMS_LEDGER.md), [docs/BENCHMARK_REPORT.md](./docs/BENCHMARK_REPORT.md) ve [docs/TEST_MATRIX.md](./docs/TEST_MATRIX.md) belgelerindeki ölçümlere/testlere doğrudan bağlıdır. Ölçülmemiş hiçbir iddia yer almaz.
+All figures below trace directly to [CLAIMS_LEDGER.md](./docs/CLAIMS_LEDGER.md), [BENCHMARK_REPORT.md](./docs/BENCHMARK_REPORT.md), and [TEST_MATRIX.md](./docs/TEST_MATRIX.md):
 
-| Metrik / Kontrol | Ölçülen Sonuç | Ortam ve Sınır |
+| Metric | Measured Result | Scope / Note |
 |---|---|---|
-| **Sıcak yol olay işleme (`50k` olay, `64` PID)** | `p50=523 ns`, `p95=609 ns`, `p99=660 ns`, `1.55M olay/s`, `0` drop | Fedora 45 sandbox (`phase13_resource_bench`) |
-| **PID seli bellek tavanı (`10k` PID) & 250k soak** | Tepe `VmHWM=13.4–14.8 MiB`; `250k` soak `0 KiB` RSS artışı, `0` FD sızıntısı | Hızlandırılmış sandbox (`24s VM soak`: `VM-Pending`) |
-| **Sentetik `files-lost-before-stop` (`50–500 dosya/s`)** | Canary tetiklemeli: **`3/3/3`** dosya; canary'siz: **`14–20`** dosya (`0` drop) | Canlı Linux `pidfd SIGSTOP` sentetik yazıcı (sıfır veri kaybı değildir) |
-| **Sentetik FP/FN matrisi (`16` fixture)** | Otomatik `SUSPEND` FP: **`0/8`**; sentetik saldırı tespiti: **`6/6`** | Deterministik test paketi (canlı masaüstü gözlemi: `VM-Pending`) |
-| **Kaynak atfı doğruluğu (`8` senaryo + canlı `/proc`)** | **`8/8 (%100)`** doğru atıf/güven; **`0/8 (%0,0)`** yanlış meşru sürece atıf | Sandbox + canlı `/proc` spoof/yorumlayıcı |
-| **`systemd` sertleştirme puanı** | `cyrowalld.service`: **`1.9 OK :-)`**, `cyrowall-agent.service`: **`1.0 OK :-)`** | `systemd-analyze security --offline=yes` |
-| **Güvenlik incelemesi & tedarik zinciri** | `0` açık Kritik/Yüksek (`SEC-P12-01..09` kapalı); `cargo deny` temiz; `0` audit zafiyeti; `97` bileşenli CycloneDX 1.5 SBOM | Çevrimdışı doğrulandı (`docs/SECURITY_REVIEW.md`) |
+| Hot-path event processing (`50k` events, `64` PIDs) | `p50=523 ns`, `p95=609 ns`, `p99=660 ns` (`1.55M ev/s`, `0` drops) | Fedora 45 sandbox |
+| Memory cap (`10k` PID flood) & `250k` soak | Peak `VmHWM 13.4–14.8 MiB`; `0 KiB` RSS drift, `0` FD leaks | Sandbox (`24h VM soak`: `VM-Pending`) |
+| Synthetic `files-lost-before-stop` (`50–500 files/s`) | Canary-triggered: **3** files; without canary: **14–20** files | Live `pidfd SIGSTOP` (no zero data loss guarantee) |
+| Synthetic FP/FN & source attribution | `0/8` auto-suspend FP · `6/6` attacks detected · `8/8` (`100%`) attribution | Deterministic suite (`UX-Pending`) |
+| `systemd` hardening (`systemd-analyze security`) | `cyrowalld`: **`1.9 OK :-)`** · `cyrowall-agent`: **`1.0 OK :-)`** | Offline unit audit |
+| Desktop GUI (`cyrowall-ui`) footprint (`5` runs) | Startup median **`610 ms`** (`<= 1000 ms`) · Idle RSS **`91.5 MiB`** (`<= 128 MiB`) | `QT_QPA_PLATFORM=offscreen` |
+| Supply chain & security review | `0` open Critical/High · `cargo deny` & `cargo audit` clean · 97-component CycloneDX 1.5 SBOM | Offline verified |
 
-> **Henüz yürütülmemiş doğrulamalar:** Temiz Fedora VM `dnf` yaşam döngüsü, canlı SELinux `Enforcing` AVC, 24 saat kesintisiz VM soak, ayrıcalıklı `CAP_SYS_ADMIN`/`CAP_BPF`/loopback Btrfs/GGUF çıkarımı **`VM-Pending`**; gerçek kullanıcı UX değerlendirmesi **`UX-Pending`** olarak açıkça işaretlenmiştir ([docs/KNOWN_LIMITATIONS.md](./docs/KNOWN_LIMITATIONS.md)).
-
----
-
-## 7. Kapsam dışı / ilk sürümde yapılmayanlar
-
-- Windows/macOS desteği
-- Ağ üzerinden merkezi EDR/SOC yönetimi, bulut telemetrisi veya uzaktan dosya içeriği analizi
-- Çekirdek modülü yazmak veya çekirdek yamasına ihtiyaç duymak
-- Otomatik `SIGKILL`, dosya karantinası veya otomatik dosya geri yazımı
-- Snapshot'ı yedek olarak sunmak veya sıfır veri kaybı iddiası
-- LLM'nin güvenlik kararını vermesi
-- Gerçek fidye yazılımı örnekleriyle ana makinede test
-- Uzak/ağ dosya sistemleri (NFS/SMB), FUSE ve sandbox (Flatpak/container) için tam koruma garantisi ([docs/SUPPORT_MATRIX.md](./docs/SUPPORT_MATRIX.md))
-- Kendi kendini güncelleyen veya gelen bağlantı dinleyen servis; bulut/uzak yönetim paneli (proje sitesi `site/` yalnızca statik tanıtım ve imzalı indirme rehberi içindir)
+> Clean-VM Fedora `dnf`/SELinux `Enforcing` AVC, 24h soak, privileged eBPF/Btrfs/GGUF runs, and live human UX evaluation are explicitly tracked as `VM-Pending` / `UX-Pending` in [KNOWN_LIMITATIONS.md](./docs/KNOWN_LIMITATIONS.md).
 
 ---
 
-## 8. Gizlilik, uyum ve proje belgeleri
+## Documentation
 
-- **Gizlilik ve KVKK/GDPR:** [PRIVACY.md](./PRIVACY.md) · [docs/DATA_HANDLING.md](./docs/DATA_HANDLING.md) · [docs/LOCAL_LLM_PRIVACY.md](./docs/LOCAL_LLM_PRIVACY.md)
-- **Kullanıcı politikası önceliği:** [docs/USER_POLICY_PRECEDENCE.md](./docs/USER_POLICY_PRECEDENCE.md)
-- **Güvenlik açığı bildirimi ve tehdit modeli:** [SECURITY.md](./SECURITY.md) · [docs/THREAT_MODEL.md](./docs/THREAT_MODEL.md) · [docs/SECURITY_REVIEW.md](./docs/SECURITY_REVIEW.md)
-- **Lisanslar ve üçüncü taraf bildirimleri:** [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) · [LICENSE-MIT](./LICENSE-MIT) · [LICENSE-APACHE](./LICENSE-APACHE)
-- **Yayın ve sürüm belgeleri:** [CHANGELOG.md](./CHANGELOG.md) · [docs/RELEASE_NOTES_v0.1.0.md](./docs/RELEASE_NOTES_v0.1.0.md) · [docs/RELEASE_CHECKLIST.md](./docs/RELEASE_CHECKLIST.md) · [docs/V0_2_BACKLOG.md](./docs/V0_2_BACKLOG.md)
-- **Statik proje sitesi:** `site/` (`python3 scripts/verify_release_and_site.py --site-dir site --headers-file site/_headers`)
+| Topic | Document |
+|---|---|
+| Setup & Uninstallation | [INSTALL_FEDORA.md](./docs/INSTALL_FEDORA.md) · [USER_GUIDE.md](./docs/USER_GUIDE.md) · [UNINSTALL.md](./docs/UNINSTALL.md) |
+| Architecture & ADRs | [ARCHITECTURE_OVERVIEW.md](./docs/ARCHITECTURE_OVERVIEW.md) · [ADR-UI-001.md](./docs/decisions/ADR-UI-001.md) · [IPC_PROTOCOL.md](./docs/IPC_PROTOCOL.md) |
+| Security & Privacy | [SECURITY.md](./SECURITY.md) · [THREAT_MODEL.md](./docs/THREAT_MODEL.md) · [PRIVACY.md](./PRIVACY.md) · [DATA_HANDLING.md](./docs/DATA_HANDLING.md) |
+| Verification & Releases | [CLAIMS_LEDGER.md](./docs/CLAIMS_LEDGER.md) · [KNOWN_LIMITATIONS.md](./docs/KNOWN_LIMITATIONS.md) · [CHANGELOG.md](./CHANGELOG.md) · [RELEASE_NOTES_v0.1.0.md](./docs/RELEASE_NOTES_v0.1.0.md) |
+| Contributing | [CONTRIBUTING.md](./CONTRIBUTING.md) · [DEVELOPMENT.md](./docs/DEVELOPMENT.md) |
 
 ---
 
-## 9. Kaynaklar
+## License
 
-- Linux `fanotify(7)`: https://man7.org/linux/man-pages/man7/fanotify.7.html
-- Linux BPF ring buffer: https://docs.kernel.org/bpf/ringbuf.html
-- Btrfs Subvolumes: https://btrfs.readthedocs.io/en/latest/Subvolumes.html
-- Linux `cgroup v2` (freezer): https://docs.kernel.org/admin-guide/cgroup-v2.html
-- Linux `pidfd_open(2)`: https://man7.org/linux/man-pages/man2/pidfd_open.2.html
+Dual-licensed under **MIT** ([LICENSE-MIT](./LICENSE-MIT)) or **Apache-2.0** ([LICENSE-APACHE](./LICENSE-APACHE)) at your option. Optional eBPF kernel sources under `bpf/` are **Dual MIT/GPL** ([ADR-009](./docs/adr/ADR-009-lisans-ve-ebpf-gpl-uyumu.md)). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
