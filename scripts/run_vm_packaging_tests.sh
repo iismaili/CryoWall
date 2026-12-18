@@ -12,8 +12,9 @@ if [ "${CYROWALL_DISPOSABLE_VM:-0}" != "1" ]; then
     exit 2
 fi
 
-RPM_V1="${1:?Usage: $0 <cyrowall-v1.rpm> [cyrowall-v2.rpm]}"
+RPM_V1="${1:?Usage: $0 <cyrowall-v1.rpm> [cyrowall-v2.rpm] [cyrowall-ui.rpm]}"
 RPM_V2="${2:-$RPM_V1}"
+UI_RPM="${3:-}"
 
 echo "=== [1/8] Verify SELinux is Enforcing (NEVER disabled) ==="
 getenforce
@@ -61,6 +62,22 @@ if [ "$RPM_V1" != "$RPM_V2" ]; then
 fi
 
 echo "=== [8/8] Uninstall & verify user/config/state/log preservation ==="
+if [ -n "$UI_RPM" ]; then
+    echo "=== [7b/8] Optional cyrowall-ui install, unprivileged check, and clean removal ==="
+    python3 scripts/verify_rpm_package.py "$RPM_V1" --ui-rpm "$UI_RPM"
+    sudo dnf install -y "$UI_RPM"
+    test -x /usr/bin/cyrowall-ui
+    desktop-file-validate /usr/share/applications/org.cyrowall.CyroWall.desktop
+    # Must refuse execution as root (exit code 2)
+    if sudo /usr/bin/cyrowall-ui --no-poll >/dev/null 2>&1; then
+        echo "FAIL: cyrowall-ui allowed root execution!" >&2
+        exit 1
+    fi
+    # Removing cyrowall-ui must keep cyrowalld active and CLI working
+    sudo dnf remove -y cyrowall-ui
+    systemctl is-active cyrowalld.service
+    sudo cyrowallctl health-check --require-daemon --json
+fi
 sudo dnf remove -y cyrowall
 test -d /etc/cyrowall
 test -d /var/lib/cyrowall

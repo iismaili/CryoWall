@@ -32,6 +32,8 @@ ExclusiveArch:  x86_64 aarch64
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  policycoreutils
 BuildRequires:  checkpolicy
+BuildRequires:  python3-rpm-macros
+BuildRequires:  desktop-file-utils
 %if %{without prebuilt}
 BuildRequires:  cargo
 BuildRequires:  rust >= 1.100
@@ -53,6 +55,20 @@ Linux fanotify, starts in safe ALERT_ONLY mode by default, performs verified
 reversible process suspension only after explicit opt-in, exposes zero inbound
 network listeners, includes no self-updater, and never disables SELinux or
 Secure Boot.
+
+%package ui
+Summary:        Optional unprivileged PySide6 desktop GUI thin client for CyroWall
+BuildArch:      noarch
+Requires:       %{name} = %{version}-%{release}
+Requires:       python3-pyside6
+Requires:       hicolor-icon-theme
+
+%description ui
+Optional unprivileged Qt 6 / PySide6 desktop GUI thin client for CyroWall.
+It runs strictly as a regular user (never root), communicates solely with the
+local cyrowalld daemon over Unix socket IPC v1, opens zero network sockets,
+and never issues shell commands or OS process signals directly. Installing or
+removing cyrowall-ui does not affect CLI-only cyrowall or cyrowalld protection.
 
 %prep
 %setup -q -n %{name}-%{version}
@@ -114,6 +130,20 @@ install -Dpm 0644 packaging/selinux/cyrowall.fc \
 # CycloneDX 1.5 SBOM attached to package output
 install -Dpm 0644 packaging/sbom/cyrowall-%{version}-sbom.cdx.json \
     %{buildroot}%{_datadir}/cyrowall/sbom/cyrowall-%{version}-sbom.cdx.json
+
+# Optional unprivileged desktop GUI subpackage (`cyrowall-ui`)
+install -Dpm 0755 ui/bin/cyrowall-ui %{buildroot}%{_bindir}/cyrowall-ui
+install -dm 0755 %{buildroot}%{python3_sitelib}/cyrowall_ui
+cp -a ui/cyrowall_ui/. %{buildroot}%{python3_sitelib}/cyrowall_ui/
+find %{buildroot}%{python3_sitelib}/cyrowall_ui -name '__pycache__' -type d -exec rm -rf {} +
+find %{buildroot}%{python3_sitelib}/cyrowall_ui -name '*.pyc' -delete
+install -Dpm 0644 packaging/desktop/org.cyrowall.CyroWall.desktop \
+    %{buildroot}%{_datadir}/applications/org.cyrowall.CyroWall.desktop
+install -Dpm 0644 packaging/desktop/org.cyrowall.CyroWall.svg \
+    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/org.cyrowall.CyroWall.svg
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/org.cyrowall.CyroWall.desktop
 
 %pre
 # Pre-upgrade check: warn loudly if any CyroWall-suspended process is still open
@@ -207,7 +237,16 @@ fi
 %dir %{_datadir}/cyrowall/sbom
 %attr(0644,root,root) %{_datadir}/cyrowall/sbom/cyrowall-%{version}-sbom.cdx.json
 
+%files ui
+%license LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md
+%doc README.md docs/INSTALL_FEDORA.md docs/UNINSTALL.md docs/RELEASE_NOTES_v0.1.0.md docs/KNOWN_LIMITATIONS.md
+%attr(0755,root,root) %{_bindir}/cyrowall-ui
+%{python3_sitelib}/cyrowall_ui/
+%attr(0644,root,root) %{_datadir}/applications/org.cyrowall.CyroWall.desktop
+%attr(0644,root,root) %{_datadir}/icons/hicolor/scalable/apps/org.cyrowall.CyroWall.svg
+
 %changelog
 * Fri Dec 18 2026 CyroWall Maintainers <security@cyrowall.invalid> - 0.1.0-1
 - Initial Fedora RPM package with least-privilege systemd units, polkit and D-Bus policies,
-  SELinux policy module, CycloneDX 1.5 SBOM, and suspended-incident lifecycle safety checks.
+  SELinux policy module, CycloneDX 1.5 SBOM, suspended-incident lifecycle safety checks,
+  and optional unprivileged `cyrowall-ui` desktop subpackage.

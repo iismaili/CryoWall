@@ -35,6 +35,8 @@ Tam tablo için [docs/SUPPORT_MATRIX.md](./SUPPORT_MATRIX.md) belgesine bakın.
 | **Linux `< 5.8`, BTF yok veya `lockdown=confidentiality`** | `fanotify`-only düşüş | Opsiyonel eBPF telemetrisi görünür kodla (`CYROWALL-E3002`) kapanır; dosya koruması `fanotify` ile sürer |
 | **`mmap(MAP_SHARED)` uzun ömürlü yazmalar** | `fanotify` kör noktası | `mmap`/`msync` yazmaları `FAN_MODIFY` üretmez; olay yalnızca dosya tanımlayıcısı kapandığında (`FAN_CLOSE_WRITE`) görünür |
 | **Kapsam dışı hardlink yazmaları** | Kısmi sınır | Dizin-içi inode izlemesi dış hardlink'i kaçırabilir; ayrıcalıklı daemon `FAN_MARK_FILESYSTEM` ile azaltır ancak tam garanti vermez |
+| **Opsiyonel masaüstü GUI (`cyrowall-ui`) kapsamı** | İnce IPC v1 istemcisi | Daemon kapalıyken acil kurtarma (`emergency-*`), tam dosya yolu (`--sensitive`), Btrfs restore planı ve allowlist/canary dosya yönetimi root/CLI (`cyrowallctl`) üzerinde kalır; GUI bunları shell ile çalıştırmaz, kopyalanabilir komut rehberi sunar |
+| **IPC v1 olay liste penceresi (`list_redacted_incidents`)** | Yanıt başına `<= 16` özet | Mevcut IPC v1 tek çerçeve (`4096 B`) sınırı gereği daemon yanıtı en fazla `16` redakte özet döndürür; GUI tarafında sanallaştırma + sayfalama (`2.000` sentetik kayda kadar) hazırdır, geçmiş arşiv sorguları için `cyrowallctl events` kullanılır |
 
 ---
 
@@ -44,12 +46,12 @@ CyroWall `v0.1.0` şu ana kadar Fedora 45 KDE Plasma ayrıcalıksız sandbox ort
 
 | Kalem | Etiket | Hazır Doğrulama Betiği / Yolu |
 |---|---|---|
-| Temiz Fedora VM'de `dnf install` / `upgrade` / `downgrade` / `remove`, `rpmlint` ve canlı SELinux `Enforcing` AVC denetimi | **`VM-Pending`** | `scripts/run_vm_packaging_tests.sh` |
+| Temiz Fedora VM'de `dnf install` / `upgrade` / `downgrade` / `remove` (`cyrowall` + opsiyonel `cyrowall-ui`), `rpmlint` ve canlı SELinux `Enforcing` AVC denetimi | **`VM-Pending`** | `scripts/run_vm_packaging_tests.sh` |
 | 24 saat kesintisiz daemon + ajan soak testi, boşta `< %0,5` CPU ve `systemd-run` cgroup v2 `CPUQuota=25%` / `IOWeight=50` doğrulaması | **`VM-Pending`** | `scripts/run_vm_soak_24h.sh` |
 | Ayrıcalıklı `CAP_SYS_ADMIN` `FAN_REPORT_PIDFD` / `FAN_OPEN_PERM` / `O_DIRECT` / `io_uring` ve `name_to_handle_at(2)` VM testleri | **`VM-Pending`** | `02-TEKNIK-FIZIBILITE/poc/vm/run_vm_pocs.sh` |
 | Canlı `CAP_BPF` + `bpftool`/verifier + çekirdek matrisi (Linux 6.x, `lockdown=integrity/confidentiality`) | **`VM-Pending`** | `scripts/run_vm_ebpf_matrix.sh` |
 | Canlı loopback Btrfs RO snapshot + nested subvolume + fiziksel/loopback NVMe `ionice` G/Ç testi | **`VM-Pending`** | `scripts/run_vm_btrfs_tests.sh` |
-| Canlı KDE Plasma / GNOME D-Bus bildirimi + etkileşimli `polkit` (`pkcheck`) oturum testi | **`VM-Pending`** | Faz 10 / 13 VM oturumu |
+| Canlı KDE Plasma / GNOME Wayland oturumunda `cyrowall-ui` pencere/HiDPI + D-Bus bildirimi + etkileşimli `polkit` (`pkcheck`) testi | **`VM-Pending`** | Faz 10 / 13 & UI Faz 07 VM oturumu |
 | Gerçek GGUF ağırlıklarıyla yerel LLM çıkarım gecikme/bellek ölçümü | **`VM-Pending`** | `docs/LOCAL_LLM_PRIVACY.md` |
 | Nightly `cargo-fuzz` uzun süreli libFuzzer koşusu (10 hedef) | **`VM-Pending`** | `fuzz/fuzz_targets/*.rs` |
 | Bildirim anlaşılırlığı, `Resume`/FP akışı ve yerel LLM fayda insan değerlendirmesi | **`UX-Pending`** | `docs/USER_GUIDE.md` & `docs/LOCAL_LLM_PRIVACY.md` |

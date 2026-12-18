@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=CyroWall
+GenericName=Ransomware Early-Response Monitor
+GenericName[tr]=Fidye Yazılımı Erken Müdahale Kalkanı
+Comment=Unprivileged desktop monitor and control client for the local CyroWall daemon
+Comment[tr]=Yerel CyroWall servisi için ayrıcalıksız masaüstü izleme ve yönetim arayüzü
+Exec=/usr/bin/cyrowall-ui
+Icon=org.cyrowall.CyroWall
+Terminal=false
+Categories=System;Security;Monitor;Qt;
+Keywords=security;ransomware;monitor;cyrowall;defense;
+StartupNotify=true
+StartupWMClass=org.cyrowall.CyroWall
+SingleMainWindow=true

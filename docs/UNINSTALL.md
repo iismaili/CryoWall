@@ -38,10 +38,13 @@ sudo cyrowallctl canary remove --config /etc/cyrowall/cyrowall.toml --confirm
 ## 3. Kullanıcı Oturumu Ajanını ve RPM Paketini Kaldırma
 
 ```bash
-# 1) Kullanıcı oturumu bildirim ajanını durdurun (etkinleştirdiyseniz)
+# 1) Yalnızca opsiyonel masaüstü GUI'yi kaldırmak isterseniz (daemon ve CLI çalışmayı sürdürür):
+sudo dnf remove cyrowall-ui
+
+# 2) Kullanıcı oturumu bildirim ajanını durdurun (etkinleştirdiyseniz)
 systemctl --user disable --now cyrowall-agent.service
 
-# 2) Sistem paketini kaldırın (RPM %preun servisi durdurur, %postun SELinux modülünü kaldırır;
+# 3) Ana sistem paketini kaldırın (RPM %preun servisi durdurur, %postun SELinux modülünü kaldırır;
 #    ancak /etc/cyrowall, /var/lib/cyrowall, /var/log/cyrowall ve snapshot'lar KORUNUR)
 sudo dnf remove cyrowall
 ```

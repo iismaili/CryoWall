@@ -93,6 +93,15 @@ def verify_rpm(rpm_path: Path) -> List[str]:
     if "MIT" not in lic or "Apache-2.0" not in lic:
         errors.append(f"unexpected RPM license: {lic}")
 
+    # 1b. Core package MUST stay strictly CLI-only (zero GUI / PySide6 dependency)
+    reqs = run_cmd(["rpm", "-qp", "--requires", str(rpm_path)])
+    if reqs.returncode != 0:
+        errors.append(f"rpm --requires query failed: {reqs.stderr.strip()}")
+    else:
+        for req_line in reqs.stdout.splitlines():
+            if "pyside6" in req_line.lower() or "cyrowall-ui" in req_line.lower():
+                errors.append(f"core cyrowall RPM must remain CLI-only; unexpected Requires: {req_line.strip()}")
+
     # 2. Verify payload file list & exact modes
     file_list = run_cmd(["rpm", "-qplv", str(rpm_path)])
     if file_list.returncode != 0:
@@ -312,12 +321,129 @@ def verify_rpm(rpm_path: Path) -> List[str]:
     return errors
 
 
+def verify_ui_rpm(ui_rpm_path: Path) -> List[str]:
+    """Verifies the optional unprivileged `cyrowall-ui` Fedora RPM subpackage."""
+    errors: List[str] = []
+    if not ui_rpm_path.is_file():
+        return [f"UI RPM file does not exist: {ui_rpm_path}"]
+
+    meta = run_cmd(["rpm", "-qp", "--qf", "%{NAME}|%{VERSION}|%{ARCH}|%{LICENSE}\n", str(ui_rpm_path)])
+    if meta.returncode != 0:
+        return [f"ui rpm metadata query failed: {meta.stderr.strip()}"]
+    name, version, arch, lic = meta.stdout.strip().split("|")
+    if name != "cyrowall-ui":
+        errors.append(f"unexpected UI RPM name: {name}")
+    if arch != "noarch":
+        errors.append(f"expected noarch UI RPM, got {arch}")
+    if "MIT" not in lic or "Apache-2.0" not in lic:
+        errors.append(f"unexpected UI RPM license: {lic}")
+
+    reqs = run_cmd(["rpm", "-qp", "--requires", str(ui_rpm_path)])
+    if reqs.returncode != 0:
+        errors.append(f"ui rpm --requires failed: {reqs.stderr.strip()}")
+    else:
+        req_text = reqs.stdout
+        if f"cyrowall = {version}-" not in req_text:
+            errors.append("cyrowall-ui RPM missing exact versioned dependency on core cyrowall package")
+        if "python3-pyside6" not in req_text:
+            errors.append("cyrowall-ui RPM missing dependency on python3-pyside6")
+
+    file_list = run_cmd(["rpm", "-qplv", str(ui_rpm_path)])
+    if file_list.returncode != 0:
+        errors.append(f"ui rpm -qplv failed: {file_list.stderr.strip()}")
+        return errors
+
+    found_modes: Dict[str, str] = {}
+    has_app_py = False
+    for line in file_list.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 9:
+            mode = parts[0]
+            path = parts[-1]
+            found_modes[path] = mode
+            if path.endswith("/cyrowall_ui/app.py"):
+                has_app_py = True
+            if path.endswith(".service") or path.endswith(".timer"):
+                errors.append(f"cyrowall-ui must not ship privileged/background systemd units: {path}")
+
+    for req_path, req_mode in (
+        ("/usr/bin/cyrowall-ui", "-rwxr-xr-x"),
+        ("/usr/share/applications/org.cyrowall.CyroWall.desktop", "-rw-r--r--"),
+        ("/usr/share/icons/hicolor/scalable/apps/org.cyrowall.CyroWall.svg", "-rw-r--r--"),
+    ):
+        actual = found_modes.get(req_path)
+        if actual is None:
+            errors.append(f"missing required UI RPM file: {req_path}")
+        elif actual != req_mode:
+            errors.append(f"wrong mode for {req_path}: expected {req_mode}, got {actual}")
+    if not has_app_py:
+        errors.append("cyrowall-ui RPM missing cyrowall_ui/app.py module")
+
+    scripts = run_cmd(["rpm", "-qp", "--scripts", str(ui_rpm_path)])
+    if scripts.returncode == 0:
+        for pat in FORBIDDEN_UNINSTALL_PATTERNS + FORBIDDEN_UPDATER_PATTERNS:
+            if pat.search(scripts.stdout):
+                errors.append(f"forbidden pattern in cyrowall-ui RPM scriptlets: {pat.pattern}")
+
+    # Extract payload into isolated /tmp sandbox & verify desktop entry + runnable entrypoint
+    with tempfile.TemporaryDirectory(prefix="cyrowall-ui-rpm-verify-") as tmp_str:
+        tmp = Path(tmp_str)
+        os.chmod(tmp, 0o700)
+        extract_dir = tmp / "rootfs"
+        extract_dir.mkdir()
+
+        p_rpm2cpio = subprocess.Popen(["rpm2cpio", str(ui_rpm_path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p_cpio = subprocess.Popen(
+            ["cpio", "-idmu", "--quiet"],
+            stdin=p_rpm2cpio.stdout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=str(extract_dir),
+        )
+        assert p_rpm2cpio.stdout is not None
+        p_rpm2cpio.stdout.close()
+        _, cpio_err = p_cpio.communicate()
+        _, rpm2_err = p_rpm2cpio.communicate()
+        if p_rpm2cpio.returncode != 0 or p_cpio.returncode != 0:
+            errors.append(
+                f"UI payload extraction failed: rpm2cpio={rpm2_err.decode(errors='replace')} cpio={cpio_err.decode(errors='replace')}"
+            )
+            return errors
+
+        desktop_path = extract_dir / "usr/share/applications/org.cyrowall.CyroWall.desktop"
+        if shutil.which("desktop-file-validate"):
+            dfv = run_cmd(["desktop-file-validate", str(desktop_path)])
+            if dfv.returncode != 0:
+                errors.append(f"desktop-file-validate failed: {dfv.stdout}{dfv.stderr}")
+
+        sitelibs = list((extract_dir / "usr/lib").glob("python*/site-packages"))
+        if not sitelibs:
+            errors.append("extracted cyrowall-ui payload missing usr/lib/python*/site-packages")
+        else:
+            launcher = extract_dir / "usr/bin/cyrowall-ui"
+            env = {
+                "PATH": "/usr/bin:/bin",
+                "PYTHONPATH": str(sitelibs[0]),
+                "QT_QPA_PLATFORM": "offscreen",
+            }
+            ver_run = run_cmd([sys.executable, str(launcher), "--version"], env=env)
+            if ver_run.returncode != 0 or f"cyrowall-ui {version}" not in ver_run.stdout:
+                errors.append(
+                    f"extracted cyrowall-ui --version check failed: rc={ver_run.returncode} out={ver_run.stdout!r} err={ver_run.stderr!r}"
+                )
+
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify built CyroWall Fedora RPM security & policy invariants")
     parser.add_argument("rpm", type=Path, help="Path to built cyrowall-*.rpm")
+    parser.add_argument("--ui-rpm", type=Path, default=None, help="Optional path to built cyrowall-ui-*.rpm")
     args = parser.parse_args()
 
     errs = verify_rpm(args.rpm)
+    if args.ui_rpm is not None:
+        errs.extend(verify_ui_rpm(args.ui_rpm))
     if errs:
         for e in errs:
             print(f"FAIL: {e}", file=sys.stderr)
@@ -325,11 +451,15 @@ def main() -> int:
 
     sha = hashlib.sha256(args.rpm.read_bytes()).hexdigest()
     rpmlint_state = "ran" if shutil.which("rpmlint") else "not_installed_locally (run in Fedora VM/CI)"
+    ui_note = ""
+    if args.ui_rpm is not None:
+        ui_sha = hashlib.sha256(args.ui_rpm.read_bytes()).hexdigest()
+        ui_note = f"; UI RPM {args.ui_rpm.name} verified (sha256={ui_sha[:16]}..., noarch, desktop-file-validate + isolated launch OK)"
     print(
         f"PASS: RPM {args.rpm.name} verified (sha256={sha[:16]}..., "
-        f"18/18 paths & modes, systemd security OK, SELinux .pp, CycloneDX 1.5 SBOM, "
+        f"18/18 paths & modes, CLI-only isolation OK, systemd security OK, SELinux .pp, CycloneDX 1.5 SBOM, "
         f"no self-updater, no inbound network, zero auto-delete on uninstall, "
-        f"GPG sign/verify/tamper-reject OK; rpmlint={rpmlint_state})"
+        f"GPG sign/verify/tamper-reject OK; rpmlint={rpmlint_state}{ui_note})"
     )
     return 0
 

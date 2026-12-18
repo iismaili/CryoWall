@@ -44,14 +44,22 @@ rpm --checksig -v cyrowall-0.1.0-1.fc45.x86_64.rpm
 ## 2. Fedora RPM Kurulumu
 
 ### Yerel / İndirilen RPM'den Kurulum
-```bash
-sudo dnf install ./cyrowall-0.1.0-1.fc45.x86_64.rpm
-```
+
+- **Yalnızca CLI ve daemon (GUI olmadan, `python3-pyside6` gerektirmez):**
+  ```bash
+  sudo dnf install ./cyrowall-0.1.0-1.fc45.x86_64.rpm
+  ```
+- **(İsteğe bağlı) Masaüstü GUI ince istemcisiyle birlikte (KDE Plasma / GNOME):**
+  ```bash
+  sudo dnf install ./cyrowall-0.1.0-1.fc45.x86_64.rpm ./cyrowall-ui-0.1.0-1.fc45.noarch.rpm
+  ```
 
 ### Kaynaktan Yerel Çevrimdışı RPM Derleme
 ```bash
 bash scripts/build_fedora_rpm.sh /tmp/cyrowall-rpm-dist
-python3 scripts/verify_rpm_package.py /tmp/cyrowall-rpm-dist/cyrowall-*.rpm
+python3 scripts/verify_rpm_package.py \
+    /tmp/cyrowall-rpm-dist/cyrowall-0.1.0-*.rpm \
+    --ui-rpm /tmp/cyrowall-rpm-dist/cyrowall-ui-0.1.0-*.noarch.rpm
 ```
 
 ### Paketlenen Bileşenler ve İzinler
@@ -69,6 +77,9 @@ python3 scripts/verify_rpm_package.py /tmp/cyrowall-rpm-dist/cyrowall-*.rpm
 | `/usr/share/dbus-1/system.d/org.cyrowall.conf` | `0644` | Sistem D-Bus'ta `org.cyrowall.*` isim gaspını önleyen varsayılan-reddet politika |
 | `/usr/share/selinux/packages/cyrowall/cyrowall.pp` | `0644` | Fedora SELinux modülü (sıfır TCP/UDP izni; eBPF boolean varsayılan kapalı) |
 | `/usr/share/cyrowall/sbom/cyrowall-0.1.0-sbom.cdx.json` | `0644` | CycloneDX 1.5 SBOM |
+| `/usr/bin/cyrowall-ui` *(opsiyonel `cyrowall-ui` paketi)* | `0755` | Ayrıcalıksız PySide6 masaüstü GUI istemcisi (`euid == 0` engelli) |
+| `/usr/share/applications/org.cyrowall.CyroWall.desktop` *(opsiyonel `cyrowall-ui`)* | `0644` | KDE Plasma ve GNOME uygulama menüsü başlatıcısı |
+| `/usr/share/icons/hicolor/scalable/apps/org.cyrowall.CyroWall.svg` *(opsiyonel `cyrowall-ui`)* | `0644` | Ölçeklenebilir vektör uygulama simgesi |
 
 ---
 
@@ -83,11 +94,12 @@ python3 scripts/verify_rpm_package.py /tmp/cyrowall-rpm-dist/cyrowall-*.rpm
    sudo systemctl enable --now cyrowalld.service
    sudo cyrowallctl health-check --require-daemon
    ```
-3. **(İsteğe bağlı) Kullanıcı oturumu masaüstü bildirim ajanını etkinleştirin:**
+3. **(İsteğe bağlı) Kullanıcı oturumu masaüstü bildirim ajanını ve/veya GUI istemcisini kullanın:**
    ```bash
    systemctl --user enable --now cyrowall-agent.service
+   cyrowall-ui   # cyrowall-ui paketi kuruluysa normal kullanıcı olarak başlatın (root yasaktır)
    ```
-   > **Not:** `cyrowall-agent` tamamen opsiyoneldir. Ajan kapalıyken veya çöktüğünde `cyrowalld` koruması ve `cyrowallctl` kesintisiz çalışmaya devam eder.
+   > **Not:** `cyrowall-agent` ve `cyrowall-ui` tamamen opsiyoneldir. Ajan veya GUI kapalıyken, çöktüğünde ya da kaldırıldığında `cyrowalld` koruması ve `cyrowallctl` CLI kesintisiz çalışmaya devam eder.
 4. **Korunacak kullanıcı dizinlerini açıkça ekleyin (varsayılan boştur):**
    ```bash
    cyrowallctl protect "$HOME/Documents" --label Documents --confirm

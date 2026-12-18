@@ -12,7 +12,7 @@
 - **Yerel ve gizlilik odaklı (KVKK/GDPR):** Dosya içeriği saklanmaz (`0 B`), bulut telemetrisi yoktur, gelen ağ bağlantısı dinlenmez (`PrivateNetwork=yes`, yalnızca `AF_UNIX`), kendi kendini güncelleyici yoktur ([PRIVACY.md](../PRIVACY.md)).
 - **Güvenli varsayılan:** Kurulumda `mode = "ALERT_ONLY"`, boş `protected_roots`, tüm opsiyonel özellikler kapalı ve servis preset'i `disabled` (`90-cyrowall.preset`).
 - **Doğrulanmış, geri alınabilir müdahale:** Açık kullanıcı risk onayıyla `SUSPEND` (`pidfd_send_signal(SIGSTOP)` + PID reuse koruması + SHA-256 hash zincirli `fsync` WAL günlüğü + daemon'sız `emergency-status` / `emergency-resume`). `SIGKILL`, otomatik dosya silme ve otomatik geri yazım MVP'de yoktur.
-- **Ayrıcalık ayrımı:** Sertleştirilmiş `cyrowalld.service` (`1.9 OK :-)`) + sıfır-capability `cyrowall-agent.service` (`1.0 OK :-)`, opsiyonel — ajan yokken daemon tam çalışır) + `polkit` (`org.cyrowall.policy`) + sistem D-Bus koruma politikası (`org.cyrowall.conf`).
+- **Ayrıcalık ayrımı:** Sertleştirilmiş `cyrowalld.service` (`1.9 OK :-)`) + sıfır-capability `cyrowall-agent.service` (`1.0 OK :-)`, opsiyonel — ajan yokken daemon tam çalışır) + opsiyonel ayrıcalıksız masaüstü GUI alt paketi (`cyrowall-ui`, `noarch` RPM, `python3-pyside6`, root yürütmesi engelli) + `polkit` (`org.cyrowall.policy`) + sistem D-Bus koruma politikası (`org.cyrowall.conf`).
 - **Tedarik zinciri şeffaflığı:** Pakete bağlı deterministik CycloneDX 1.5 SBOM (`/usr/share/cyrowall/sbom/cyrowall-0.1.0-sbom.cdx.json`, `97` bileşen), `SHA256SUMS` ve OpenPGP imza doğrulama akışı ([INSTALL_FEDORA.md](./INSTALL_FEDORA.md)).
 
 ---
@@ -33,6 +33,7 @@ Tüm değerler Fedora 45 sandbox ortamında ölçülmüştür ([docs/BENCHMARK_R
 - **Bellek tavanı & hızlandırılmış soak:** `10k` PID selinde tepe `VmHWM=13.4–14.8 MiB`; `250k`-olay soak'ta `0 KiB` RSS artışı (`17.3 MiB` sabit) ve `0` FD sızıntısı.
 - **Sentetik `files-lost-before-stop` (`50–500 dosya/s`, canlı `pidfd SIGSTOP`):** Canary tetiklemeli saldırıda **`3/3/3`** dosya, canary'den kaçınan hızlı patlamada **`14–20`** dosya, `0` drop.
 - **Sentetik FP/FN ve kaynak atfı:** `0/8` FP `SUSPEND`, `6/6` sentetik saldırı tespiti, **`8/8 (%100)`** doğru kaynak atfı ve **`0/8 (%0,0)`** yanlış meşru sürece atıf.
+- **Opsiyonel masaüstü GUI (`cyrowall-ui`) ayak izi (`scripts/measure_ui_footprint.py`, 5 koşu, `QT_QPA_PLATFORM=offscreen`):** Medyan ilk çizim **`610 ms`** (ölçüm sonrası hedef `<= 1000 ms`), medyan boşta `VmRSS` **`91.5 MiB`** / tepe `VmHWM` **`91.6 MiB`** (ölçüm sonrası hedef `<= 128 MiB`). 2.000 sentetik redakte olayda sanallaştırılmış tablo + deterministik sayfalama (`10/25/50/100`) doğrulanmıştır.
 
 ---
 
@@ -58,5 +59,6 @@ Tam liste [docs/KNOWN_LIMITATIONS.md](./KNOWN_LIMITATIONS.md) belgesindedir:
 1. **Sıfır veri kaybı garantisi yoktur:** Btrfs snapshot yedekleme değildir; harici/çevrimdışı yedekleme zorunludur. CyroWall antivirüs veya kurumsal EDR yerine geçmez.
 2. **Aynı-UID `SIGCONT` yarış penceresi (`T-07`) ve çok yavaş trickle saldırılar:** `cyrowalld` kaçışı yoklama aralığında yakalayıp yeniden durdurur ancak kısa bir pencere kalır; 30 sn hız eşiği altındaki canary'siz yavaş değişiklikler kaçabilir.
 3. **Root/çekirdek kompromisi kapsam dışıdır (`README.md` §4 #14).**
-4. **Temiz Fedora VM doğrulamaları (`VM-Pending`):** `scripts/run_vm_packaging_tests.sh` (`dnf install`/`upgrade`/`downgrade`/`remove`, `rpmlint`, canlı SELinux `Enforcing` AVC), `scripts/run_vm_soak_24h.sh` (24s soak + cgroup v2), `run_vm_pocs.sh`, `run_vm_ebpf_matrix.sh`, `run_vm_btrfs_tests.sh` ve gerçek GGUF çıkarımı tek kullanımlık ayrıcalıklı VM koşusu beklemektedir.
-5. **İnsan kullanıcı deneyimi testi (`UX-Pending`):** Bildirim anlaşılırlığı, `Resume` akışı ve yerel LLM fayda testi gerçek kullanıcı değerlendirmesi beklemektedir.
+4. **Temiz Fedora VM doğrulamaları (`VM-Pending`):** `scripts/run_vm_packaging_tests.sh` (`dnf install`/`upgrade`/`downgrade`/`remove` çekirdek `cyrowall` ve opsiyonel `cyrowall-ui`, `rpmlint`, canlı SELinux `Enforcing` AVC), `scripts/run_vm_soak_24h.sh` (24s soak + cgroup v2), `run_vm_pocs.sh`, `run_vm_ebpf_matrix.sh`, `run_vm_btrfs_tests.sh`, canlı GNOME/KDE Wayland pencere + etkileşimli `polkit`/D-Bus bildirim oturumu ve gerçek GGUF çıkarımı tek kullanımlık ayrıcalıklı VM koşusu beklemektedir.
+5. **Masaüstü GUI kapsam sınırları:** `cyrowall-ui` yalnızca mevcut IPC v1 üzerinden çalışan ince bir istemcidir; daemon kapalıyken acil kurtarma (`emergency-status` / `emergency-resume`), `--sensitive` tam dosya yolu incelemesi, iki aşamalı Btrfs geri yükleme (`snapshot restore-plan`) ve allowlist/canary dosya yönetimi CLI (`cyrowallctl`) üzerinde kalır. GUI içinde bu adımlar için yalnızca kopyalanabilir salt-metin komut rehberi sunulur.
+6. **İnsan kullanıcı deneyimi testi (`UX-Pending`):** Bildirim anlaşılırlığı, `Resume` akışı, GUI erişilebilirlik/ekran okuyucu (Orca) gerçek oturum değerlendirmesi ve yerel LLM fayda testi gerçek kullanıcı değerlendirmesi beklemektedir.
