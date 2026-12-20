@@ -8,32 +8,48 @@
 #     checkmodule -M -m -o cyrowall.mod cyrowall.te
 #     semodule_package -o cyrowall.pp -m cyrowall.mod -f cyrowall.fc
 
-module cyrowall 1.0.0;
+module cyrowall 1.0.3;
 
 require {
     role system_r;
+    attribute domain;
+    attribute daemon;
+    attribute file_type;
+    attribute non_security_file_type;
+    attribute exec_type;
+    attribute entry_type;
+    attribute pidfile;
+    attribute logfile;
+    attribute configfile;
+
+    type kernel_t;
     type init_t;
+    type init_var_run_t;
+    type systemd_tmpfiles_t;
     type bin_t;
     type etc_t;
+    type var_t;
     type var_lib_t;
     type var_log_t;
     type var_run_t;
     type fs_t;
     type tmpfs_t;
     type proc_t;
+    type home_root_t;
     type user_home_dir_t;
     type user_home_t;
     type unconfined_t;
     type policykit_t;
     type policykit_auth_t;
 
-    class process { transition sigchld sigstop signal getattr getsched setsched };
+    class process { transition rlimitinh siginh noatsecure fork sigchld sigstop signal getattr getsched setsched };
+    class process2 { nnp_transition nosuid_transition };
     class fd { use };
     class capability { sys_admin kill dac_read_search };
     class capability2 { bpf perfmon };
     class bpf { map_create map_read map_write prog_load prog_run };
-    class filesystem { getattr watch };
-    class dir { getattr open read search write add_name remove_name create setattr rmdir watch };
+    class filesystem { associate getattr watch };
+    class dir { getattr open read search write add_name remove_name create setattr rmdir relabelfrom relabelto mounton watch };
     class file { getattr open read write create unlink rename setattr append ioctl lock execute execute_no_trans entrypoint map watch };
     class lnk_file { getattr read };
     class sock_file { create unlink getattr setattr write };
@@ -50,25 +66,52 @@ type cyrowall_log_t;
 type cyrowall_var_run_t;
 type cyrowall_snapshot_t;
 
+# Bind custom types into standard Fedora SELinux attributes (zero TCP/UDP network attributes)
+typeattribute cyrowalld_t domain, daemon;
+typeattribute cyrowalld_exec_t file_type, non_security_file_type, exec_type, entry_type;
+typeattribute cyrowall_etc_t file_type, non_security_file_type, configfile;
+typeattribute cyrowall_var_lib_t file_type, non_security_file_type;
+typeattribute cyrowall_log_t file_type, non_security_file_type, logfile;
+typeattribute cyrowall_var_run_t file_type, non_security_file_type, pidfile;
+typeattribute cyrowall_snapshot_t file_type, non_security_file_type;
+
 role system_r types cyrowalld_t;
 
 # Optional eBPF telemetry boolean (disabled by default; enable with `setsebool -P cyrowall_enable_ebpf on`)
 bool cyrowall_enable_ebpf false;
 
-# systemd (init_t) -> cyrowalld_t domain transition & sd_notify datagram socket
-allow init_t cyrowalld_exec_t:file { getattr open read execute };
-allow init_t cyrowalld_t:process transition;
+# Filesystem association so SELinux Enforcing permits creating and relabeling CyroWall paths
+allow { cyrowalld_exec_t cyrowall_etc_t cyrowall_var_lib_t cyrowall_log_t cyrowall_snapshot_t } fs_t:filesystem associate;
+allow cyrowall_var_run_t tmpfs_t:filesystem associate;
+
+# systemd (init_t) and systemd-tmpfiles directory setup (Runtime/State/Logs/ConfigurationDirectory)
+allow init_t cyrowall_var_run_t:dir { create getattr open read search write add_name remove_name setattr rmdir relabelfrom relabelto mounton };
+allow init_t cyrowall_var_run_t:sock_file { getattr unlink };
+allow init_t { cyrowall_etc_t cyrowall_var_lib_t cyrowall_log_t }:dir { create getattr open read search setattr relabelfrom relabelto mounton };
+allow systemd_tmpfiles_t { cyrowall_var_run_t cyrowall_etc_t cyrowall_var_lib_t cyrowall_log_t }:dir { create getattr open read search setattr relabelfrom relabelto };
+
+# systemd (init_t) -> cyrowalld_t domain transition (including NoNewPrivileges=yes) & sd_notify datagram socket
+allow init_t cyrowalld_exec_t:file { getattr open read execute map };
+allow init_t cyrowalld_t:process { transition rlimitinh siginh noatsecure };
+allow init_t cyrowalld_t:process2 { nnp_transition nosuid_transition };
 type_transition init_t cyrowalld_exec_t:process cyrowalld_t;
 
 allow cyrowalld_t cyrowalld_exec_t:file { entrypoint getattr open read execute map };
 allow cyrowalld_t init_t:fd use;
 allow cyrowalld_t init_t:unix_dgram_socket sendto;
-allow cyrowalld_t self:process { getattr getsched setsched signal };
+# Early-boot /run/systemd/notify socket on Fedora carries kernel_t peer context
+allow cyrowalld_t kernel_t:unix_dgram_socket sendto;
+allow cyrowalld_t init_var_run_t:dir { getattr search };
+allow cyrowalld_t init_var_run_t:sock_file { getattr write };
+allow cyrowalld_t self:process { fork sigchld getattr getsched setsched signal };
 allow cyrowalld_t self:unix_stream_socket { create bind listen accept read write getattr getopt setopt shutdown };
 allow cyrowalld_t self:unix_dgram_socket { create connect sendto write getattr setopt };
 
 # Minimal Linux capabilities required by fanotify + pidfd signal + file handle resolution
 allow cyrowalld_t self:capability { sys_admin kill dac_read_search };
+
+# Parent directory traversal to CyroWall-owned paths and user-selected home roots
+allow cyrowalld_t { etc_t var_t var_lib_t var_log_t var_run_t home_root_t }:dir { getattr search };
 
 # CyroWall-owned config (/etc/cyrowall), state (/var/lib/cyrowall), logs (/var/log/cyrowall),
 # runtime socket (/run/cyrowall), and isolated Btrfs snapshot root (/.cyrowall-snapshots)
@@ -81,7 +124,7 @@ allow cyrowalld_t cyrowall_var_lib_t:file { getattr open read write create unlin
 allow cyrowalld_t cyrowall_log_t:dir { getattr open read search write add_name remove_name create setattr };
 allow cyrowalld_t cyrowall_log_t:file { getattr open read write create unlink rename setattr append };
 
-allow cyrowalld_t cyrowall_var_run_t:dir { getattr open read search write add_name remove_name setattr };
+allow cyrowalld_t cyrowall_var_run_t:dir { create getattr open read search write add_name remove_name setattr };
 allow cyrowalld_t cyrowall_var_run_t:sock_file { create unlink getattr setattr write };
 type_transition cyrowalld_t var_run_t:dir cyrowall_var_run_t;
 type_transition cyrowalld_t var_run_t:sock_file cyrowall_var_run_t;

@@ -154,15 +154,17 @@ if [ "$1" -ge 2 ] && [ -x "%{_bindir}/cyrowallctl" ]; then
 fi
 
 %post
-if [ -x /usr/bin/systemd-tmpfiles ]; then
-    /usr/bin/systemd-tmpfiles --create %{_tmpfilesdir}/cyrowall.conf >/dev/null 2>&1 || :
-fi
-# Install SELinux module cleanly when SELinux is enabled (NEVER disables SELinux)
+# Install SELinux module BEFORE creating runtime directories so labels apply immediately
 if [ -x /usr/sbin/selinuxenabled ] && /usr/sbin/selinuxenabled; then
     if [ -x /usr/sbin/semodule ]; then
         /usr/sbin/semodule -i %{_datadir}/selinux/packages/cyrowall/cyrowall.pp >/dev/null 2>&1 || \
             echo "[CyroWall NOTE] SELinux module install reported a warning; run 'sudo semodule -i %{_datadir}/selinux/packages/cyrowall/cyrowall.pp' to inspect." >&2
     fi
+fi
+if [ -x /usr/bin/systemd-tmpfiles ]; then
+    /usr/bin/systemd-tmpfiles --create %{_tmpfilesdir}/cyrowall.conf >/dev/null 2>&1 || :
+fi
+if [ -x /usr/sbin/selinuxenabled ] && /usr/sbin/selinuxenabled; then
     if [ -x /usr/sbin/restorecon ]; then
         /usr/sbin/restorecon -RF \
             %{_libexecdir}/cyrowalld \
