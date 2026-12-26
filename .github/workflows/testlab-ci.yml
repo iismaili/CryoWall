@@ -1,0 +1,74 @@
+name: CyroWall TestLab CI
+
+# Runs strictly test-only unit, sandbox security, mock integration, recovery hash,
+# reporting, and production packaging exclusion tests.
+#
+# Process intervention tests (`--enable-child-process-test`, Phase 4) are
+# INTENTIONALLY EXCLUDED from CI and must be run manually inside a disposable VM
+# with a verified snapshot.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "testlab/**"
+      - "packaging/**"
+      - "scripts/build_fedora_rpm.sh"
+      - "scripts/generate_sbom.py"
+      - ".github/workflows/testlab-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "testlab/**"
+      - "packaging/**"
+      - "scripts/build_fedora_rpm.sh"
+      - "scripts/generate_sbom.py"
+      - ".github/workflows/testlab-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testlab-unit-security-mock:
+    name: TestLab Unit, Sandbox Security & Mock Integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run sandbox security, limits, and scenario unit tests
+        run: |
+          python3 -m unittest \
+            testlab.tests.test_sandbox \
+            testlab.tests.test_scenarios \
+            -v
+
+      - name: Run mock integration, recovery hash, and reporting tests
+        run: |
+          python3 -m unittest \
+            testlab.tests.test_mock_integration \
+            testlab.tests.test_recovery \
+            testlab.tests.test_reporting \
+            -v
+
+      - name: Verify production packages exclude simulator/testlab
+        run: |
+          python3 -m unittest testlab.tests.test_packaging -v
+
+      - name: Run Phase 4 fail-closed refusal & security invariant unit tests (process intervention excluded from CI)
+        run: |
+          python3 -m unittest \
+            testlab.tests.test_process_intervention.TestOptInAndVmSnapshotPreconditions \
+            testlab.tests.test_process_intervention.TestPhase4SecurityInvariants \
+            -v
+
+      - name: Run static security AST scans on simulator and harness
+        run: |
+          python3 -m unittest \
+            testlab.tests.test_scenarios.TestStaticSecurityScan \
+            testlab.tests.test_integration.TestHarnessSecurityScan \
+            -v

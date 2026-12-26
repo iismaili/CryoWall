@@ -195,6 +195,22 @@ impl ParsedFidInfo {
         h
     }
 
+    /// Produces a deterministic 64-bit entry fingerprint that distinguishes individual filenames
+    /// within the same parent directory for `DFID_NAME` records (avoiding directory-handle
+    /// collapse when `DetectionEngine::file_fingerprint` tracks distinct files).
+    pub fn entry_fingerprint(&self) -> u64 {
+        let mut h = self.handle_fingerprint();
+        if let Some(ref name) = self.untrusted_name {
+            h ^= 0xff;
+            h = h.wrapping_mul(0x0100_0000_01b3);
+            for &b in name {
+                h ^= u64::from(b);
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        if h == 0 { 1 } else { h }
+    }
+
     /// Produces a deterministic 64-bit fingerprint over `(handle_type, handle_bytes)` matching
     /// `name_to_handle_at(2)` output (`canary_probe.rs`) for O(1) FID matching.
     pub fn handle_only_fingerprint(&self) -> u64 {
@@ -553,6 +569,34 @@ mod tests {
         let clean = sanitize_notify_mask(dirty);
         assert!(!contains_permission_bit(clean));
         assert_eq!(clean, CURATED_NOTIFY_MASK_FILESYSTEM);
+    }
+
+    #[test]
+    fn dfid_entry_fingerprint_distinguishes_sibling_filenames() {
+        let a = ParsedFidInfo {
+            info_type: FAN_EVENT_INFO_TYPE_DFID_NAME,
+            fsid: [10, 20],
+            handle_type: 1,
+            handle_bytes: vec![1, 2, 3, 4],
+            untrusted_name: Some(b"doc_01.txt".to_vec()),
+        };
+        let b = ParsedFidInfo {
+            untrusted_name: Some(b"doc_02.txt".to_vec()),
+            ..a.clone()
+        };
+        let fid_no_name = ParsedFidInfo {
+            info_type: FAN_EVENT_INFO_TYPE_FID,
+            untrusted_name: None,
+            ..a.clone()
+        };
+
+        assert_eq!(a.handle_fingerprint(), b.handle_fingerprint());
+        assert_ne!(a.entry_fingerprint(), b.entry_fingerprint());
+        assert_eq!(a.entry_fingerprint(), a.clone().entry_fingerprint());
+        assert_eq!(
+            fid_no_name.entry_fingerprint(),
+            fid_no_name.handle_fingerprint()
+        );
     }
 
     #[test]

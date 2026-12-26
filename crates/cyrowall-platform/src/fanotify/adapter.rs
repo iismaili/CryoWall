@@ -560,7 +560,7 @@ impl LinuxFanotifyObserver {
                 } else {
                     fid.fsid_u64()
                 }),
-                Some(fid.handle_fingerprint()),
+                Some(fid.entry_fingerprint()),
                 Some(handle_only_fp),
             );
         }

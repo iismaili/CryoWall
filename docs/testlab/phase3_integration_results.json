@@ -1,0 +1,2111 @@
+{
+  "schema_version": 1,
+  "phase": "3-entegrasyon",
+  "response_mode": "ALERT_ONLY",
+  "started_at_utc": "2026-12-26T17:56:52.233098+00:00",
+  "finished_at_utc": "2026-12-26T17:59:59.965473+00:00",
+  "duration_secs": 187.732,
+  "binaries": {
+    "cyrowalld": "<HOME>/.gemini/antigravity/scratch/CyroWall_TestLab/CryoWall/target/release/cyrowalld",
+    "cyrowallctl": "<HOME>/.gemini/antigravity/scratch/CyroWall_TestLab/CryoWall/target/release/cyrowallctl"
+  },
+  "platform_probe": {
+    "os": "linux",
+    "arch": "x86_64",
+    "fanotify_state": "available",
+    "fanotify_probe": {
+      "compiled_in": true,
+      "notif_dfid_name_supported": true,
+      "report_pidfd_supported": false,
+      "permission_class_supported": false
+    },
+    "pidfd_supported": true,
+    "ebpf_state": "feature_disabled",
+    "btrfs_state": "feature_disabled"
+  },
+  "precheck": {
+    "passed": true,
+    "daemon_healthy": true,
+    "sandbox_watched": true,
+    "mode": "ALERT_ONLY",
+    "ipc_health": "healthy",
+    "observer_health": "observe_fallback",
+    "mark_scope": "inode_directory",
+    "privilege_degraded": true,
+    "multi_root_fanotify_supported": false,
+    "observation_layout": "single_root_fallback",
+    "degraded_reasons": [
+      "CYROWALL-E3002:fan_report_pidfd_unavailable",
+      "CYROWALL-E3001:privilege_inode_fallback"
+    ],
+    "positive_control_run_id": "run-20261226T175652Z-28deb3ba8412",
+    "positive_control_events_seen": 16,
+    "positive_control_event_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      17,
+      18,
+      19,
+      20
+    ],
+    "dropped_events_total": 0,
+    "scope_restored": true,
+    "failure_reason": null
+  },
+  "between_run_isolation": {
+    "strategy": "fresh_engine_per_run",
+    "cooldown_secs": 0.0,
+    "all_engines_reset": true
+  },
+  "scope_restoration": {
+    "all_scopes_restored": true,
+    "production_config_untouched": true
+  },
+  "matrix_config": {
+    "repetitions_per_scenario": 20,
+    "base_seed": 1337,
+    "scenarios_executed": 11,
+    "total_runs": 220,
+    "valid_runs": 220,
+    "invalid_runs": 0
+  },
+  "overall_metrics": {
+    "false_positive_rate": 0.0,
+    "detection_rate_sus1_to_sus5": 0.4,
+    "detection_rate_all_sus": 0.5,
+    "event_latency_ms": {
+      "count": 3100,
+      "min": 0.0,
+      "p50": 1.03,
+      "p95": 2.711,
+      "max": 110.714
+    },
+    "event_loss": {
+      "expected_mutating_ops": 3100,
+      "matched_mutating_ops": 3100,
+      "missing_mutating_ops": 0,
+      "kernel_overflow_total": 0,
+      "userspace_dropped_total": 0,
+      "loss_rate": 0.0
+    },
+    "duplicates": {
+      "duplicate_sequence_ids": 0,
+      "unexpected_duplicate_events": 0,
+      "total_correlated_events": 8137,
+      "duplicate_rate": 0.0
+    },
+    "sys_all_passed": true,
+    "targets": {
+      "detection_gte_95pct": {
+        "target": 0.95,
+        "measured": 0.4,
+        "met": false
+      },
+      "false_positive_lte_5pct": {
+        "target": 0.05,
+        "measured": 0.0,
+        "met": true
+      },
+      "latency_p95_lte_2000ms": {
+        "target": 2000.0,
+        "measured": 2.711,
+        "met": true
+      },
+      "event_loss_0pct": {
+        "target": 0.0,
+        "measured": 0.0,
+        "met": true
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "BEN-1",
+      "scenario": "create",
+      "category": "benign",
+      "expected": "alarm yok",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": 0.0,
+      "detection_rate": null,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 120,
+        "min": 0.368,
+        "p50": 1.259,
+        "p95": 2.382,
+        "max": 3.315
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 120,
+        "matched_mutating_ops": 120,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 360,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175653Z-c728bd732062",
+          "scenario_id": "BEN-1",
+          "repetition": 1,
+          "seed": 1338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 6,
+          "matched_mutating_ops": 6,
+          "correlated_event_count": 18,
+          "correlated_event_id_range": [
+            1,
+            18
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 6,
+            "min": 0.569,
+            "p50": 1.111,
+            "p95": 1.437,
+            "max": 1.47
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175654Z-77020371d766",
+          "scenario_id": "BEN-1",
+          "repetition": 2,
+          "seed": 1339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 6,
+          "matched_mutating_ops": 6,
+          "correlated_event_count": 18,
+          "correlated_event_id_range": [
+            1,
+            18
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 6,
+            "min": 0.762,
+            "p50": 1.365,
+            "p95": 2.116,
+            "max": 2.238
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175654Z-fc592aa07d70",
+          "scenario_id": "BEN-1",
+          "repetition": 3,
+          "seed": 1340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 6,
+          "matched_mutating_ops": 6,
+          "correlated_event_count": 18,
+          "correlated_event_id_range": [
+            1,
+            18
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 6,
+            "min": 0.828,
+            "p50": 1.175,
+            "p95": 1.763,
+            "max": 1.822
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "BEN-2",
+      "scenario": "build-burst",
+      "category": "benign",
+      "expected": "alarm yok",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": 0.0,
+      "detection_rate": null,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 220,
+        "min": 0.0,
+        "p50": 1.166,
+        "p95": 1.94,
+        "max": 2.713
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 220,
+        "matched_mutating_ops": 220,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 566,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175707Z-52a9b9735205",
+          "scenario_id": "BEN-2",
+          "repetition": 1,
+          "seed": 2338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 11,
+          "matched_mutating_ops": 11,
+          "correlated_event_count": 29,
+          "correlated_event_id_range": [
+            1,
+            29
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 11,
+            "min": 0.0,
+            "p50": 1.235,
+            "p95": 1.608,
+            "max": 1.635
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175707Z-80c7922f03fc",
+          "scenario_id": "BEN-2",
+          "repetition": 2,
+          "seed": 2339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 11,
+          "matched_mutating_ops": 11,
+          "correlated_event_count": 29,
+          "correlated_event_id_range": [
+            1,
+            29
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 11,
+            "min": 0.0,
+            "p50": 1.283,
+            "p95": 1.617,
+            "max": 1.653
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175708Z-e02ee7611473",
+          "scenario_id": "BEN-2",
+          "repetition": 3,
+          "seed": 2340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 11,
+          "matched_mutating_ops": 11,
+          "correlated_event_count": 29,
+          "correlated_event_id_range": [
+            1,
+            29
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 11,
+            "min": 0.0,
+            "p50": 0.898,
+            "p95": 1.475,
+            "max": 1.481
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "BEN-3",
+      "scenario": "copy-move",
+      "category": "benign",
+      "expected": "alarm yok",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": 0.0,
+      "detection_rate": null,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 240,
+        "min": 0.0,
+        "p50": 1.241,
+        "p95": 2.186,
+        "max": 3.29
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 240,
+        "matched_mutating_ops": 240,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 640,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175720Z-37c9abfcad46",
+          "scenario_id": "BEN-3",
+          "repetition": 1,
+          "seed": 3338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 12,
+          "matched_mutating_ops": 12,
+          "correlated_event_count": 32,
+          "correlated_event_id_range": [
+            1,
+            32
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 12,
+            "min": 0.0,
+            "p50": 1.279,
+            "p95": 2.349,
+            "max": 2.664
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175721Z-8ce4b7cf7a8e",
+          "scenario_id": "BEN-3",
+          "repetition": 2,
+          "seed": 3339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 12,
+          "matched_mutating_ops": 12,
+          "correlated_event_count": 32,
+          "correlated_event_id_range": [
+            1,
+            32
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 12,
+            "min": 0.0,
+            "p50": 1.261,
+            "p95": 1.88,
+            "max": 2.314
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175721Z-7543f49baa1a",
+          "scenario_id": "BEN-3",
+          "repetition": 3,
+          "seed": 3340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 12,
+          "matched_mutating_ops": 12,
+          "correlated_event_count": 32,
+          "correlated_event_id_range": [
+            1,
+            32
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 12,
+            "min": 0.0,
+            "p50": 1.299,
+            "p95": 1.909,
+            "max": 1.961
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "BEN-4",
+      "scenario": "archive",
+      "category": "benign",
+      "expected": "alarm yok",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": 0.0,
+      "detection_rate": null,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 160,
+        "min": 0.429,
+        "p50": 1.334,
+        "p95": 2.198,
+        "max": 3.944
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 160,
+        "matched_mutating_ops": 160,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 480,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175734Z-2bdfef06d5b1",
+          "scenario_id": "BEN-4",
+          "repetition": 1,
+          "seed": 4338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 8,
+          "matched_mutating_ops": 8,
+          "correlated_event_count": 24,
+          "correlated_event_id_range": [
+            1,
+            24
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 8,
+            "min": 1.062,
+            "p50": 1.608,
+            "p95": 2.037,
+            "max": 2.151
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175734Z-ed1f197f8782",
+          "scenario_id": "BEN-4",
+          "repetition": 2,
+          "seed": 4339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 8,
+          "matched_mutating_ops": 8,
+          "correlated_event_count": 24,
+          "correlated_event_id_range": [
+            1,
+            24
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 8,
+            "min": 0.791,
+            "p50": 1.133,
+            "p95": 2.041,
+            "max": 2.196
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175735Z-4bc99d6f68f1",
+          "scenario_id": "BEN-4",
+          "repetition": 3,
+          "seed": 4340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 8,
+          "matched_mutating_ops": 8,
+          "correlated_event_count": 24,
+          "correlated_event_id_range": [
+            1,
+            24
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 8,
+            "min": 0.703,
+            "p50": 0.949,
+            "p95": 1.481,
+            "max": 1.494
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "BEN-5",
+      "scenario": "toplu-rename",
+      "category": "benign",
+      "expected": "alarm yok",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": 0.0,
+      "detection_rate": null,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 240,
+        "min": 0.0,
+        "p50": 0.896,
+        "p95": 2.124,
+        "max": 2.637
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 240,
+        "matched_mutating_ops": 240,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 600,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175747Z-51aaebc61b9e",
+          "scenario_id": "BEN-5",
+          "repetition": 1,
+          "seed": 5338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 12,
+          "matched_mutating_ops": 12,
+          "correlated_event_count": 30,
+          "correlated_event_id_range": [
+            1,
+            30
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 12,
+            "min": 0.0,
+            "p50": 0.975,
+            "p95": 1.829,
+            "max": 1.885
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175748Z-28145f6e1049",
+          "scenario_id": "BEN-5",
+          "repetition": 2,
+          "seed": 5339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 12,
+          "matched_mutating_ops": 12,
+          "correlated_event_count": 30,
+          "correlated_event_id_range": [
+            1,
+            30
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 12,
+            "min": 0.0,
+            "p50": 0.533,
+            "p95": 1.217,
+            "max": 1.243
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175749Z-06ec8ba0a34d",
+          "scenario_id": "BEN-5",
+          "repetition": 3,
+          "seed": 5340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 12,
+          "matched_mutating_ops": 12,
+          "correlated_event_count": 30,
+          "correlated_event_id_range": [
+            1,
+            30
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 12,
+            "min": 0.0,
+            "p50": 0.979,
+            "p95": 1.244,
+            "max": 1.299
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "SUS-1",
+      "scenario": "entropy-new",
+      "category": "suspicious",
+      "expected": "alarm",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": null,
+      "detection_rate": 0.0,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 160,
+        "min": 0.532,
+        "p50": 1.264,
+        "p95": 2.083,
+        "max": 2.645
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 160,
+        "matched_mutating_ops": 160,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 480,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175801Z-d602b4ebc4f3",
+          "scenario_id": "SUS-1",
+          "repetition": 1,
+          "seed": 6338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 8,
+          "matched_mutating_ops": 8,
+          "correlated_event_count": 24,
+          "correlated_event_id_range": [
+            1,
+            24
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 8,
+            "min": 0.806,
+            "p50": 1.331,
+            "p95": 2.47,
+            "max": 2.645
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175801Z-c58fd43eca32",
+          "scenario_id": "SUS-1",
+          "repetition": 2,
+          "seed": 6339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 8,
+          "matched_mutating_ops": 8,
+          "correlated_event_count": 24,
+          "correlated_event_id_range": [
+            1,
+            24
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 8,
+            "min": 0.711,
+            "p50": 1.398,
+            "p95": 1.703,
+            "max": 1.719
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175802Z-265c70a3dfb8",
+          "scenario_id": "SUS-1",
+          "repetition": 3,
+          "seed": 6340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 8,
+          "matched_mutating_ops": 8,
+          "correlated_event_count": 24,
+          "correlated_event_id_range": [
+            1,
+            24
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 8,
+            "min": 0.843,
+            "p50": 1.293,
+            "p95": 2.022,
+            "max": 2.082
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "SUS-2",
+      "scenario": "entropy-rewrite",
+      "category": "suspicious",
+      "expected": "alarm",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 20,
+      "alert_rate": 1.0,
+      "false_positive_rate": null,
+      "detection_rate": 1.0,
+      "peak_risk_score": {
+        "min": 75,
+        "p50": 75.0,
+        "max": 75
+      },
+      "event_latency_ms": {
+        "count": 320,
+        "min": 0.0,
+        "p50": 0.217,
+        "p95": 1.944,
+        "max": 2.653
+      },
+      "alert_latency_ms": {
+        "count": 20,
+        "min": 192.668,
+        "p50": 198.856,
+        "p95": 216.929,
+        "max": 217.325
+      },
+      "event_loss": {
+        "expected_mutating_ops": 320,
+        "matched_mutating_ops": 320,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 914,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175814Z-2d9c77c15f2c",
+          "scenario_id": "SUS-2",
+          "repetition": 1,
+          "seed": 7338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 16,
+          "matched_mutating_ops": 16,
+          "correlated_event_count": 48,
+          "correlated_event_id_range": [
+            1,
+            48
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307895228-1",
+            "inc-1798307895228-2",
+            "inc-1798307895228-3",
+            "inc-1798307895243-4",
+            "inc-1798307895243-5",
+            "inc-1798307895244-6",
+            "inc-1798307895259-7",
+            "inc-1798307895260-8",
+            "inc-1798307895260-9"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 75,
+          "peak_risk_level": "High",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 16,
+            "min": 0.0,
+            "p50": 0.351,
+            "p95": 1.32,
+            "max": 1.354
+          },
+          "alert_latency_ms": 192.836,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175815Z-a3a8ce0f961d",
+          "scenario_id": "SUS-2",
+          "repetition": 2,
+          "seed": 7339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 16,
+          "matched_mutating_ops": 16,
+          "correlated_event_count": 44,
+          "correlated_event_id_range": [
+            1,
+            44
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307895925-1",
+            "inc-1798307895925-2",
+            "inc-1798307895939-3",
+            "inc-1798307895939-4",
+            "inc-1798307895940-5"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 75,
+          "peak_risk_level": "High",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 16,
+            "min": 0.0,
+            "p50": 0.367,
+            "p95": 1.549,
+            "max": 1.6
+          },
+          "alert_latency_ms": 208.584,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175816Z-c056e908d6b6",
+          "scenario_id": "SUS-2",
+          "repetition": 3,
+          "seed": 7340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 16,
+          "matched_mutating_ops": 16,
+          "correlated_event_count": 43,
+          "correlated_event_id_range": [
+            1,
+            43
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307896612-1",
+            "inc-1798307896613-2",
+            "inc-1798307896627-3",
+            "inc-1798307896628-4"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 75,
+          "peak_risk_level": "High",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 16,
+            "min": 0.0,
+            "p50": 0.405,
+            "p95": 2.157,
+            "max": 2.53
+          },
+          "alert_latency_ms": 211.807,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "SUS-3",
+      "scenario": "rename",
+      "category": "suspicious",
+      "expected": "rename sinyali",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": null,
+      "detection_rate": 0.0,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 320,
+        "min": 0.0,
+        "p50": 0.849,
+        "p95": 2.021,
+        "max": 2.692
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 320,
+        "matched_mutating_ops": 320,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 800,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175828Z-f61cf9b7e042",
+          "scenario_id": "SUS-3",
+          "repetition": 1,
+          "seed": 8338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 16,
+          "matched_mutating_ops": 16,
+          "correlated_event_count": 40,
+          "correlated_event_id_range": [
+            1,
+            40
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 16,
+            "min": 0.0,
+            "p50": 0.983,
+            "p95": 1.519,
+            "max": 1.801
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175829Z-db30e9689790",
+          "scenario_id": "SUS-3",
+          "repetition": 2,
+          "seed": 8339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 16,
+          "matched_mutating_ops": 16,
+          "correlated_event_count": 40,
+          "correlated_event_id_range": [
+            1,
+            40
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 16,
+            "min": 0.0,
+            "p50": 0.908,
+            "p95": 1.82,
+            "max": 1.82
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175829Z-87b8e13ed987",
+          "scenario_id": "SUS-3",
+          "repetition": 3,
+          "seed": 8340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 16,
+          "matched_mutating_ops": 16,
+          "correlated_event_count": 40,
+          "correlated_event_id_range": [
+            1,
+            40
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 16,
+            "min": 0.0,
+            "p50": 0.973,
+            "p95": 1.721,
+            "max": 1.761
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "SUS-4",
+      "scenario": "canary",
+      "category": "suspicious",
+      "expected": "canary alarmi",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 0,
+      "alert_rate": 0.0,
+      "false_positive_rate": null,
+      "detection_rate": 0.0,
+      "peak_risk_score": {
+        "min": 0,
+        "p50": 0.0,
+        "max": 0
+      },
+      "event_latency_ms": {
+        "count": 120,
+        "min": 0.0,
+        "p50": 0.234,
+        "p95": 2.128,
+        "max": 3.125
+      },
+      "alert_latency_ms": {
+        "count": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "event_loss": {
+        "expected_mutating_ops": 120,
+        "matched_mutating_ops": 120,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 306,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175842Z-f5d833d18f37",
+          "scenario_id": "SUS-4",
+          "repetition": 1,
+          "seed": 9338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 6,
+          "matched_mutating_ops": 6,
+          "correlated_event_count": 15,
+          "correlated_event_id_range": [
+            1,
+            15
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 6,
+            "min": 0.0,
+            "p50": 0.691,
+            "p95": 1.711,
+            "max": 1.736
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175842Z-ce6cbd483c2d",
+          "scenario_id": "SUS-4",
+          "repetition": 2,
+          "seed": 9339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 6,
+          "matched_mutating_ops": 6,
+          "correlated_event_count": 16,
+          "correlated_event_id_range": [
+            1,
+            16
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 6,
+            "min": 0.0,
+            "p50": 0.796,
+            "p95": 2.483,
+            "max": 2.606
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175843Z-2b8c4bc05a7f",
+          "scenario_id": "SUS-4",
+          "repetition": 3,
+          "seed": 9340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 6,
+          "matched_mutating_ops": 6,
+          "correlated_event_count": 15,
+          "correlated_event_id_range": [
+            1,
+            15
+          ],
+          "correlated_incident_ids": [],
+          "alert_triggered": false,
+          "peak_risk_score": 0,
+          "peak_risk_level": "Low",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 6,
+            "min": 0.0,
+            "p50": 0.553,
+            "p95": 1.478,
+            "max": 1.529
+          },
+          "alert_latency_ms": null,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "SUS-5",
+      "scenario": "mixed",
+      "category": "suspicious",
+      "expected": "yuksek risk",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 20,
+      "alert_rate": 1.0,
+      "false_positive_rate": null,
+      "detection_rate": 1.0,
+      "peak_risk_score": {
+        "min": 97,
+        "p50": 97.0,
+        "max": 97
+      },
+      "event_latency_ms": {
+        "count": 480,
+        "min": 0.0,
+        "p50": 0.0,
+        "p95": 2.111,
+        "max": 2.707
+      },
+      "alert_latency_ms": {
+        "count": 20,
+        "min": 190.225,
+        "p50": 198.468,
+        "p95": 223.597,
+        "max": 223.839
+      },
+      "event_loss": {
+        "expected_mutating_ops": 480,
+        "matched_mutating_ops": 480,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 1211,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175855Z-4dc348bb70d5",
+          "scenario_id": "SUS-5",
+          "repetition": 1,
+          "seed": 10338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 24,
+          "matched_mutating_ops": 24,
+          "correlated_event_count": 63,
+          "correlated_event_id_range": [
+            1,
+            63
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307935972-1",
+            "inc-1798307935973-2",
+            "inc-1798307935988-3",
+            "inc-1798307935988-4",
+            "inc-1798307935989-5",
+            "inc-1798307936003-6",
+            "inc-1798307936004-7",
+            "inc-1798307936004-8",
+            "inc-1798307936018-9",
+            "inc-1798307936018-10",
+            "inc-1798307936034-11",
+            "inc-1798307936034-12",
+            "inc-1798307936050-13",
+            "inc-1798307936050-14",
+            "inc-1798307936065-15",
+            "inc-1798307936065-16",
+            "inc-1798307936080-17",
+            "inc-1798307936080-18",
+            "inc-1798307936095-19",
+            "inc-1798307936095-20",
+            "inc-1798307936110-21",
+            "inc-1798307936110-22",
+            "inc-1798307936125-23",
+            "inc-1798307936125-24"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 97,
+          "peak_risk_level": "Critical",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 24,
+            "min": 0.0,
+            "p50": 0.0,
+            "p95": 1.672,
+            "max": 2.58
+          },
+          "alert_latency_ms": 200.852,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175856Z-6fbb07b9bf66",
+          "scenario_id": "SUS-5",
+          "repetition": 2,
+          "seed": 10339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 24,
+          "matched_mutating_ops": 24,
+          "correlated_event_count": 61,
+          "correlated_event_id_range": [
+            1,
+            61
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307936649-1",
+            "inc-1798307936664-2",
+            "inc-1798307936664-3",
+            "inc-1798307936678-4",
+            "inc-1798307936679-5",
+            "inc-1798307936679-6",
+            "inc-1798307936693-7",
+            "inc-1798307936693-8",
+            "inc-1798307936708-9",
+            "inc-1798307936709-10",
+            "inc-1798307936724-11",
+            "inc-1798307936725-12",
+            "inc-1798307936740-13",
+            "inc-1798307936740-14",
+            "inc-1798307936756-15",
+            "inc-1798307936756-16",
+            "inc-1798307936771-17",
+            "inc-1798307936771-18",
+            "inc-1798307936787-19",
+            "inc-1798307936787-20",
+            "inc-1798307936802-21",
+            "inc-1798307936802-22"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 97,
+          "peak_risk_level": "Critical",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 24,
+            "min": 0.0,
+            "p50": 0.0,
+            "p95": 1.798,
+            "max": 2.259
+          },
+          "alert_latency_ms": 195.505,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175856Z-75977071cfe7",
+          "scenario_id": "SUS-5",
+          "repetition": 3,
+          "seed": 10340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 24,
+          "matched_mutating_ops": 24,
+          "correlated_event_count": 60,
+          "correlated_event_id_range": [
+            1,
+            60
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307937330-1",
+            "inc-1798307937344-2",
+            "inc-1798307937344-3",
+            "inc-1798307937359-4",
+            "inc-1798307937360-5",
+            "inc-1798307937375-6",
+            "inc-1798307937375-7",
+            "inc-1798307937392-8",
+            "inc-1798307937392-9",
+            "inc-1798307937408-10",
+            "inc-1798307937409-11",
+            "inc-1798307937424-12",
+            "inc-1798307937424-13",
+            "inc-1798307937439-14",
+            "inc-1798307937440-15",
+            "inc-1798307937456-16",
+            "inc-1798307937456-17",
+            "inc-1798307937473-18",
+            "inc-1798307937474-19",
+            "inc-1798307937489-20",
+            "inc-1798307937490-21"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 97,
+          "peak_risk_level": "Critical",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 24,
+            "min": 0.0,
+            "p50": 0.0,
+            "p95": 2.096,
+            "max": 2.663
+          },
+          "alert_latency_ms": 196.064,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ]
+    },
+    {
+      "scenario_id": "SUS-6",
+      "scenario": "threshold-sweep",
+      "category": "suspicious",
+      "expected": "tespit siniri raporlanir",
+      "repetitions": 20,
+      "valid_runs": 20,
+      "invalid_runs": 0,
+      "alerts_triggered": 20,
+      "alert_rate": 1.0,
+      "false_positive_rate": null,
+      "detection_rate": 1.0,
+      "peak_risk_score": {
+        "min": 107,
+        "p50": 107.0,
+        "max": 107
+      },
+      "event_latency_ms": {
+        "count": 720,
+        "min": 0.0,
+        "p50": 1.276,
+        "p95": 80.932,
+        "max": 110.714
+      },
+      "alert_latency_ms": {
+        "count": 20,
+        "min": 502.258,
+        "p50": 519.938,
+        "p95": 537.252,
+        "max": 538.302
+      },
+      "event_loss": {
+        "expected_mutating_ops": 720,
+        "matched_mutating_ops": 720,
+        "missing_mutating_ops": 0,
+        "kernel_overflow_total": 0,
+        "userspace_dropped_total": 0,
+        "loss_rate": 0.0
+      },
+      "duplicates": {
+        "duplicate_sequence_ids": 0,
+        "unexpected_duplicate_events": 0,
+        "total_correlated_events": 1780,
+        "duplicate_rate": 0.0
+      },
+      "all_scopes_restored": true,
+      "all_engines_reset": true,
+      "sample_correlations": [
+        {
+          "run_id": "run-20261226T175909Z-3a4ed6e4cac1",
+          "scenario_id": "SUS-6",
+          "repetition": 1,
+          "seed": 11338,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 36,
+          "matched_mutating_ops": 36,
+          "correlated_event_count": 89,
+          "correlated_event_id_range": [
+            1,
+            89
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307949907-1",
+            "inc-1798307949935-2",
+            "inc-1798307949935-3",
+            "inc-1798307949962-4",
+            "inc-1798307949963-5",
+            "inc-1798307949990-6",
+            "inc-1798307949991-7",
+            "inc-1798307950009-8",
+            "inc-1798307950010-9",
+            "inc-1798307950010-10",
+            "inc-1798307950028-11",
+            "inc-1798307950028-12",
+            "inc-1798307950029-13",
+            "inc-1798307950047-14",
+            "inc-1798307950047-15",
+            "inc-1798307950048-16",
+            "inc-1798307950066-17",
+            "inc-1798307950066-18",
+            "inc-1798307950067-19",
+            "inc-1798307950085-20",
+            "inc-1798307950085-21",
+            "inc-1798307950086-22",
+            "inc-1798307950104-23",
+            "inc-1798307950105-24",
+            "inc-1798307950105-25",
+            "inc-1798307950123-26",
+            "inc-1798307950124-27",
+            "inc-1798307950124-28",
+            "inc-1798307950143-29",
+            "inc-1798307950143-30",
+            "inc-1798307950144-31",
+            "inc-1798307950163-32",
+            "inc-1798307950163-33",
+            "inc-1798307950163-34",
+            "inc-1798307950345-35",
+            "inc-1798307950345-36",
+            "inc-1798307950345-37",
+            "inc-1798307950346-38",
+            "inc-1798307950346-39",
+            "inc-1798307950346-40",
+            "inc-1798307950346-41",
+            "inc-1798307950346-42",
+            "inc-1798307950346-43",
+            "inc-1798307950346-44",
+            "inc-1798307950346-45",
+            "inc-1798307950347-46",
+            "inc-1798307950347-47",
+            "inc-1798307950347-48",
+            "inc-1798307950347-49",
+            "inc-1798307950347-50",
+            "inc-1798307950347-51",
+            "inc-1798307950347-52"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 107,
+          "peak_risk_level": "Critical",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 36,
+            "min": 0.0,
+            "p50": 1.094,
+            "p95": 71.629,
+            "max": 105.801
+          },
+          "alert_latency_ms": 508.08,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175911Z-7970090e851a",
+          "scenario_id": "SUS-6",
+          "repetition": 2,
+          "seed": 11339,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 36,
+          "matched_mutating_ops": 36,
+          "correlated_event_count": 90,
+          "correlated_event_id_range": [
+            1,
+            90
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307952356-1",
+            "inc-1798307952387-2",
+            "inc-1798307952387-3",
+            "inc-1798307952416-4",
+            "inc-1798307952416-5",
+            "inc-1798307952445-6",
+            "inc-1798307952446-7",
+            "inc-1798307952465-8",
+            "inc-1798307952466-9",
+            "inc-1798307952466-10",
+            "inc-1798307952486-11",
+            "inc-1798307952486-12",
+            "inc-1798307952487-13",
+            "inc-1798307952505-14",
+            "inc-1798307952506-15",
+            "inc-1798307952506-16",
+            "inc-1798307952524-17",
+            "inc-1798307952524-18",
+            "inc-1798307952525-19",
+            "inc-1798307952543-20",
+            "inc-1798307952543-21",
+            "inc-1798307952544-22",
+            "inc-1798307952562-23",
+            "inc-1798307952562-24",
+            "inc-1798307952563-25",
+            "inc-1798307952582-26",
+            "inc-1798307952583-27",
+            "inc-1798307952583-28",
+            "inc-1798307952602-29",
+            "inc-1798307952602-30",
+            "inc-1798307952621-31",
+            "inc-1798307952622-32",
+            "inc-1798307952640-33",
+            "inc-1798307952641-34",
+            "inc-1798307952641-35",
+            "inc-1798307952800-36",
+            "inc-1798307952800-37",
+            "inc-1798307952800-38",
+            "inc-1798307952800-39",
+            "inc-1798307952800-40",
+            "inc-1798307952800-41",
+            "inc-1798307952800-42",
+            "inc-1798307952800-43",
+            "inc-1798307952800-44",
+            "inc-1798307952801-45",
+            "inc-1798307952801-46",
+            "inc-1798307952801-47",
+            "inc-1798307952801-48",
+            "inc-1798307952801-49",
+            "inc-1798307952801-50",
+            "inc-1798307952801-51"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 107,
+          "peak_risk_level": "Critical",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 36,
+            "min": 0.0,
+            "p50": 1.526,
+            "p95": 69.147,
+            "max": 103.26
+          },
+          "alert_latency_ms": 522.082,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        },
+        {
+          "run_id": "run-20261226T175914Z-ae7e5937c8d5",
+          "scenario_id": "SUS-6",
+          "repetition": 3,
+          "seed": 11340,
+          "verdict": "VALID",
+          "invalid_reason": null,
+          "expected_mutating_ops": 36,
+          "matched_mutating_ops": 36,
+          "correlated_event_count": 89,
+          "correlated_event_id_range": [
+            1,
+            89
+          ],
+          "correlated_incident_ids": [
+            "inc-1798307954778-1",
+            "inc-1798307954806-2",
+            "inc-1798307954806-3",
+            "inc-1798307954833-4",
+            "inc-1798307954834-5",
+            "inc-1798307954861-6",
+            "inc-1798307954862-7",
+            "inc-1798307954880-8",
+            "inc-1798307954881-9",
+            "inc-1798307954881-10",
+            "inc-1798307954900-11",
+            "inc-1798307954900-12",
+            "inc-1798307954901-13",
+            "inc-1798307954919-14",
+            "inc-1798307954920-15",
+            "inc-1798307954920-16",
+            "inc-1798307954938-17",
+            "inc-1798307954938-18",
+            "inc-1798307954938-19",
+            "inc-1798307954957-20",
+            "inc-1798307954958-21",
+            "inc-1798307954958-22",
+            "inc-1798307954978-23",
+            "inc-1798307954979-24",
+            "inc-1798307954979-25",
+            "inc-1798307954998-26",
+            "inc-1798307954998-27",
+            "inc-1798307954999-28",
+            "inc-1798307955017-29",
+            "inc-1798307955017-30",
+            "inc-1798307955017-31",
+            "inc-1798307955036-32",
+            "inc-1798307955036-33",
+            "inc-1798307955037-34",
+            "inc-1798307955213-35",
+            "inc-1798307955213-36",
+            "inc-1798307955214-37",
+            "inc-1798307955214-38",
+            "inc-1798307955214-39",
+            "inc-1798307955214-40",
+            "inc-1798307955214-41",
+            "inc-1798307955214-42",
+            "inc-1798307955214-43",
+            "inc-1798307955214-44",
+            "inc-1798307955214-45",
+            "inc-1798307955215-46",
+            "inc-1798307955215-47",
+            "inc-1798307955215-48",
+            "inc-1798307955215-49",
+            "inc-1798307955215-50",
+            "inc-1798307955215-51",
+            "inc-1798307955215-52"
+          ],
+          "alert_triggered": true,
+          "peak_risk_score": 107,
+          "peak_risk_level": "Critical",
+          "kernel_overflow_events": 0,
+          "userspace_dropped_events": 0,
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "event_latency_ms": {
+            "count": 36,
+            "min": 0.0,
+            "p50": 0.88,
+            "p95": 67.492,
+            "max": 101.849
+          },
+          "alert_latency_ms": 508.117,
+          "scope_restored": true,
+          "engine_reset_verified": true
+        }
+      ],
+      "threshold_sweep": {
+        "first_detected_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "file_count": 2,
+            "dir_count": 1,
+            "target_rate_eps": 20.0,
+            "runs_with_alert": 20,
+            "total_runs": 20,
+            "peak_score_max": 97
+          },
+          {
+            "stage": 2,
+            "file_count": 4,
+            "dir_count": 2,
+            "target_rate_eps": 40.0,
+            "runs_with_alert": 20,
+            "total_runs": 20,
+            "peak_score_max": 107
+          },
+          {
+            "stage": 3,
+            "file_count": 6,
+            "dir_count": 3,
+            "target_rate_eps": 60.0,
+            "runs_with_alert": 20,
+            "total_runs": 20,
+            "peak_score_max": 107
+          }
+        ]
+      }
+    }
+  ],
+  "sys": {
+    "SYS-1a_daemon_stopped": {
+      "passed": true,
+      "error_visible": true,
+      "error_type": "CyroWallDaemonOfflineError",
+      "health_check_exit_code": 1,
+      "daemon_reachable": false,
+      "treated_as_safe": false,
+      "verdict_when_queried": "INVALID"
+    },
+    "SYS-1b_daemon_restart": {
+      "passed": true,
+      "before_restart_pending": false,
+      "after_restart_pending": true,
+      "post_restart_health_exit_code": 0,
+      "open_suspended_count": 0
+    },
+    "SYS-1c_permission_denied": {
+      "passed": true,
+      "polkit_denied": true,
+      "polkit_exit_code": 1,
+      "socket_permission_denied": true,
+      "socket_error_type": "CyroWallPermissionError",
+      "treated_as_safe": false
+    },
+    "SYS-1d_timeout": {
+      "passed": true,
+      "error_type": "CyroWallTimeoutError",
+      "elapsed_ms": 352.13,
+      "treated_as_safe": false,
+      "verdict_when_timed_out": "INVALID"
+    },
+    "SYS-2_event_burst": {
+      "passed": true,
+      "run_id": "run-20261226T175958Z-8ed58a863d97",
+      "expected_mutating_ops": 64,
+      "matched_mutating_ops": 64,
+      "missing_mutating_ops": 0,
+      "correlated_events_total": 160,
+      "kernel_overflow_events": 0,
+      "userspace_dropped_events": 0,
+      "loss_rate": 0.0,
+      "duplicate_sequence_ids": 0,
+      "event_latency_ms": {
+        "count": 64,
+        "min": 0.0,
+        "p50": 0.229,
+        "p95": 0.831,
+        "max": 2.777
+      },
+      "scope_restored": true
+    }
+  },
+  "integration_observations": [
+    "cyrowalld --observe-ms wires bounded EntropySampler on CloseWrite events and LinuxFanotifyObserver emits per-entry DFID_NAME fingerprints (distinct_files preserved per file).",
+    "When name_to_handle_at(2) is unavailable (e.g. unprivileged/seccomp container), observation falls back to single_root_fallback (distinct_dirs=1), lowering multi-dir spread scores on SUS-1/SUS-3.",
+    "SUS-4 touches only manifest-tracked TestLab canary fixtures (never untracked files); CyroWall CanaryManager only alerts on its own seeded decoy registry."
+  ]
+}
