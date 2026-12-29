@@ -8,7 +8,7 @@
 #     checkmodule -M -m -o cyrowall.mod cyrowall.te
 #     semodule_package -o cyrowall.pp -m cyrowall.mod -f cyrowall.fc
 
-module cyrowall 1.0.3;
+module cyrowall 1.0.5;
 
 require {
     role system_r;
@@ -35,12 +35,17 @@ require {
     type fs_t;
     type tmpfs_t;
     type proc_t;
+    type cgroup_t;
     type home_root_t;
     type user_home_dir_t;
     type user_home_t;
     type unconfined_t;
     type policykit_t;
     type policykit_auth_t;
+    type system_dbusd_t;
+    type system_dbusd_var_run_t;
+
+    class dbus { send_msg };
 
     class process { transition rlimitinh siginh noatsecure fork sigchld sigstop signal getattr getsched setsched };
     class process2 { nnp_transition nosuid_transition };
@@ -49,8 +54,8 @@ require {
     class capability2 { bpf perfmon };
     class bpf { map_create map_read map_write prog_load prog_run };
     class filesystem { associate getattr watch };
-    class dir { getattr open read search write add_name remove_name create setattr rmdir relabelfrom relabelto mounton watch };
-    class file { getattr open read write create unlink rename setattr append ioctl lock execute execute_no_trans entrypoint map watch };
+    class dir { getattr open read search write add_name remove_name create setattr rmdir relabelfrom relabelto mounton watch watch_sb };
+    class file { getattr open read write create unlink rename setattr append ioctl lock execute execute_no_trans entrypoint map watch watch_reads };
     class lnk_file { getattr read };
     class sock_file { create unlink getattr setattr write };
     class unix_stream_socket { create bind listen accept connect connectto read write getattr getopt setopt shutdown };
@@ -115,16 +120,16 @@ allow cyrowalld_t { etc_t var_t var_lib_t var_log_t var_run_t home_root_t }:dir 
 
 # CyroWall-owned config (/etc/cyrowall), state (/var/lib/cyrowall), logs (/var/log/cyrowall),
 # runtime socket (/run/cyrowall), and isolated Btrfs snapshot root (/.cyrowall-snapshots)
-allow cyrowalld_t cyrowall_etc_t:dir { getattr open read search write add_name remove_name setattr };
+allow cyrowalld_t cyrowall_etc_t:dir { getattr open read search write add_name remove_name setattr watch };
 allow cyrowalld_t cyrowall_etc_t:file { getattr open read write create unlink rename setattr };
 
-allow cyrowalld_t cyrowall_var_lib_t:dir { getattr open read search write add_name remove_name create setattr rmdir };
+allow cyrowalld_t cyrowall_var_lib_t:dir { getattr open read search write add_name remove_name create setattr rmdir watch };
 allow cyrowalld_t cyrowall_var_lib_t:file { getattr open read write create unlink rename setattr append lock };
 
-allow cyrowalld_t cyrowall_log_t:dir { getattr open read search write add_name remove_name create setattr };
+allow cyrowalld_t cyrowall_log_t:dir { getattr open read search write add_name remove_name create setattr watch };
 allow cyrowalld_t cyrowall_log_t:file { getattr open read write create unlink rename setattr append };
 
-allow cyrowalld_t cyrowall_var_run_t:dir { create getattr open read search write add_name remove_name setattr };
+allow cyrowalld_t cyrowall_var_run_t:dir { create getattr open read search write add_name remove_name setattr watch };
 allow cyrowalld_t cyrowall_var_run_t:sock_file { create unlink getattr setattr write };
 type_transition cyrowalld_t var_run_t:dir cyrowall_var_run_t;
 type_transition cyrowalld_t var_run_t:sock_file cyrowall_var_run_t;
@@ -135,9 +140,9 @@ allow cyrowalld_t cyrowall_snapshot_t:file { getattr open read write create unli
 # Read-only fanotify observation on filesystem and user-selected home roots
 allow cyrowalld_t fs_t:filesystem { getattr watch };
 allow cyrowalld_t tmpfs_t:filesystem { getattr watch };
-allow cyrowalld_t user_home_dir_t:dir { getattr open read search watch };
-allow cyrowalld_t user_home_t:dir { getattr open read search watch };
-allow cyrowalld_t user_home_t:file { getattr open read watch };
+allow cyrowalld_t user_home_dir_t:dir { getattr open read search watch watch_sb };
+allow cyrowalld_t user_home_t:dir { getattr open read search watch watch_sb };
+allow cyrowalld_t user_home_t:file { getattr open read watch watch_reads };
 
 # Read-only /proc inspection and verified reversible SIGSTOP/SIGCONT against user processes
 allow cyrowalld_t proc_t:dir { getattr open read search };
@@ -148,9 +153,24 @@ allow cyrowalld_t unconfined_t:file { getattr open read };
 allow cyrowalld_t unconfined_t:lnk_file { getattr read };
 allow cyrowalld_t unconfined_t:process { getattr sigstop signal };
 
-# Polkit authorization helper execution (`pkcheck`) and standard binaries (e.g., read-only `rpm`/`btrfs`)
+# Polkit authorization helper execution (`pkcheck`) via local system D-Bus (AF_UNIX only)
 allow cyrowalld_t bin_t:file { getattr open read execute execute_no_trans map };
+allow cyrowalld_t cgroup_t:dir { getattr search };
+allow cyrowalld_t system_dbusd_var_run_t:dir { getattr search };
+allow cyrowalld_t system_dbusd_var_run_t:sock_file { getattr write };
+allow cyrowalld_t system_dbusd_t:unix_stream_socket connectto;
+allow cyrowalld_t system_dbusd_t:dbus send_msg;
+allow system_dbusd_t cyrowalld_t:dbus send_msg;
+allow system_dbusd_t cyrowalld_t:fd use;
+allow system_dbusd_t cyrowalld_t:dir { getattr open read search };
+allow system_dbusd_t cyrowalld_t:file { getattr open read };
+allow system_dbusd_t cyrowalld_t:process getattr;
 allow cyrowalld_t policykit_t:unix_stream_socket connectto;
+allow cyrowalld_t policykit_t:dbus send_msg;
+allow policykit_t cyrowalld_t:dbus send_msg;
+allow policykit_t cyrowalld_t:dir { getattr open read search };
+allow policykit_t cyrowalld_t:file { getattr open read };
+allow policykit_t cyrowalld_t:process getattr;
 allow cyrowalld_t policykit_auth_t:file { getattr open read execute execute_no_trans map };
 
 # Unprivileged desktop user-session clients (`cyrowallctl`, `cyrowall-agent`) connect via AF_UNIX only

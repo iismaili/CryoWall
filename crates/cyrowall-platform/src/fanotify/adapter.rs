@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::os::unix::fs::MetadataExt;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use cyrowall_core::{
@@ -18,8 +18,8 @@ use cyrowall_events::{
 
 use super::failsafe::{DegradedReason, FailSafeController};
 use super::parser::{
-    CURATED_NOTIFY_MASK_FILESYSTEM, CURATED_NOTIFY_MASK_INODE, FAN_EVENT_INFO_TYPE_FID,
-    FAN_Q_OVERFLOW, decode_event_kinds,
+    CURATED_NOTIFY_MASK_FILESYSTEM, CURATED_NOTIFY_MASK_INODE, FAN_CREATE,
+    FAN_EVENT_INFO_TYPE_FID, FAN_MOVED_TO, FAN_ONDIR, FAN_Q_OVERFLOW, decode_event_kinds,
 };
 use super::path_guard::{PathGuardOutcome, ProtectedScope};
 use super::process_cache::{ProcessCacheStats, ProcessIdentityCache, ProcfsProcessInspector};
@@ -113,7 +113,7 @@ impl LinuxFanotifyObserver {
 
         let mut dir_handles = HashMap::with_capacity(scope.roots().len());
         let mut installed_scope = MarkScope::Filesystem;
-        let mut any_inode_fallback = false;
+        let mut any_privilege_fallback = false;
 
         for root in scope.roots() {
             let actual = add_notify_mark(
@@ -124,9 +124,15 @@ impl LinuxFanotifyObserver {
                 CURATED_NOTIFY_MASK_INODE,
             )?;
 
-            if actual == InstalledMarkScope::InodeDirectory {
-                any_inode_fallback = true;
-                installed_scope = MarkScope::InodeDirectory;
+            match actual {
+                InstalledMarkScope::Filesystem => {}
+                InstalledMarkScope::InodeDirectory => {
+                    installed_scope = MarkScope::InodeDirectory;
+                }
+                InstalledMarkScope::InodeDirectoryPrivilegeFallback => {
+                    any_privilege_fallback = true;
+                    installed_scope = MarkScope::InodeDirectory;
+                }
             }
 
             let dev_id = std::fs::metadata(&root.canonical_path)
@@ -139,9 +145,19 @@ impl LinuxFanotifyObserver {
             if let Some(key) = capture_dir_handle(&root.canonical_path) {
                 dir_handles.insert(key, meta);
             }
+
+            if installed_scope == MarkScope::InodeDirectory {
+                watch_existing_subdirectories(
+                    &init.fd,
+                    &scope,
+                    &mut dir_handles,
+                    &root.canonical_path,
+                    &root.canonical_path,
+                );
+            }
         }
 
-        if any_inode_fallback && config.prefer_filesystem_mark {
+        if any_privilege_fallback && config.prefer_filesystem_mark {
             failsafe.record_privilege_degradation(DegradedReason::PrivilegeDegradedInodeFallback);
         }
 
@@ -449,6 +465,16 @@ impl LinuxFanotifyObserver {
             return 0;
         };
 
+        // In directory-scoped inode mode, automatically watch newly created/moved-in subdirectories
+        // under protected roots so nested files remain covered without `FAN_MARK_FILESYSTEM`.
+        if self.mark_scope == MarkScope::InodeDirectory
+            && (rec.mask & FAN_ONDIR) != 0
+            && (rec.mask & (FAN_CREATE | FAN_MOVED_TO)) != 0
+            && self.dir_handles.len() < MAX_CACHED_DIR_HANDLES
+        {
+            self.try_watch_new_subdir(&root_label, &relative_path_root_only);
+        }
+
         // O(1) canary identity tagging on hot path (`ADR-005`).
         let canary_id = self.canary_index.as_ref().and_then(|idx| {
             idx.lookup(
@@ -641,6 +667,147 @@ impl LinuxFanotifyObserver {
                     self.counters.userspace_dropped_events.saturating_add(1);
                 self.failsafe.record_userspace_drop(now_ns, 1);
                 0
+            }
+        }
+    }
+
+    fn try_watch_new_subdir(&mut self, root_label: &str, relative_path: &str) {
+        if relative_path.is_empty() {
+            return;
+        }
+        let Some(root_base) = self
+            .scope
+            .roots()
+            .iter()
+            .find(|r| r.label == root_label)
+            .map(|r| r.canonical_path.clone())
+        else {
+            return;
+        };
+
+        let mut candidate = root_base.clone();
+        for comp in Path::new(relative_path).components() {
+            match comp {
+                Component::Normal(part) => candidate.push(part),
+                Component::CurDir => {}
+                Component::ParentDir | Component::RootDir | Component::Prefix(_) => return,
+            }
+        }
+
+        let Ok(meta) = std::fs::symlink_metadata(&candidate) else {
+            return;
+        };
+        if meta.file_type().is_symlink() || !meta.is_dir() {
+            return;
+        }
+        let Ok(canonical) = std::fs::canonicalize(&candidate) else {
+            return;
+        };
+        if !canonical.starts_with(&root_base) || is_path_excluded(&self.scope, &canonical) {
+            return;
+        }
+
+        if let Some(key) = capture_dir_handle(&canonical)
+            && !self.dir_handles.contains_key(&key)
+            && add_notify_mark(
+                &self.fan_fd,
+                &canonical,
+                false,
+                CURATED_NOTIFY_MASK_FILESYSTEM,
+                CURATED_NOTIFY_MASK_INODE,
+            )
+            .is_ok()
+        {
+            let dev_id = std::fs::metadata(&canonical).map(|m| m.dev()).unwrap_or(0);
+            self.dir_handles.insert(
+                key,
+                MarkedDirMeta {
+                    canonical_path: canonical.clone(),
+                    device_id: dev_id,
+                },
+            );
+        }
+
+        watch_existing_subdirectories(
+            &self.fan_fd,
+            &self.scope,
+            &mut self.dir_handles,
+            &root_base,
+            &canonical,
+        );
+    }
+}
+
+fn is_path_excluded(scope: &ProtectedScope, candidate: &Path) -> bool {
+    scope
+        .cyrowall_exclusions()
+        .iter()
+        .chain(scope.user_exclusions().iter())
+        .any(|ex| candidate.starts_with(ex))
+}
+
+/// Iteratively marks existing non-symlink subdirectories inside `root_base` starting at `start_dir`,
+/// bounded by [`MAX_CACHED_DIR_HANDLES`] so directory-scoped mode covers nested trees safely.
+fn watch_existing_subdirectories(
+    fan_fd: &std::os::fd::OwnedFd,
+    scope: &ProtectedScope,
+    dir_handles: &mut HashMap<DirHandleKey, MarkedDirMeta>,
+    root_base: &Path,
+    start_dir: &Path,
+) {
+    let mut stack = vec![start_dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        if dir_handles.len() >= MAX_CACHED_DIR_HANDLES {
+            break;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if dir_handles.len() >= MAX_CACHED_DIR_HANDLES {
+                break;
+            }
+            // `entry.file_type()` does NOT follow symlinks.
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if !ft.is_dir() {
+                continue;
+            }
+            let path = entry.path();
+            if is_path_excluded(scope, &path) {
+                continue;
+            }
+            let Ok(canonical) = std::fs::canonicalize(&path) else {
+                continue;
+            };
+            if !canonical.starts_with(root_base) || is_path_excluded(scope, &canonical) {
+                continue;
+            }
+            let Some(key) = capture_dir_handle(&canonical) else {
+                continue;
+            };
+            if dir_handles.contains_key(&key) {
+                continue;
+            }
+            if add_notify_mark(
+                fan_fd,
+                &canonical,
+                false,
+                CURATED_NOTIFY_MASK_FILESYSTEM,
+                CURATED_NOTIFY_MASK_INODE,
+            )
+            .is_ok()
+            {
+                let dev_id = std::fs::metadata(&canonical).map(|m| m.dev()).unwrap_or(0);
+                dir_handles.insert(
+                    key,
+                    MarkedDirMeta {
+                        canonical_path: canonical.clone(),
+                        device_id: dev_id,
+                    },
+                );
+                stack.push(canonical);
             }
         }
     }

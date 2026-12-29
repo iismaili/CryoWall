@@ -17,10 +17,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use cyrowall_core::{
-    AllowlistSuggestion, CyroWallConfig, ErrorCode, IncidentJournal, IncidentJournalEvent,
-    ManualReviewDecision, OperationMode, ProtectedRootConfig, ReconstructedIncident,
+    AllowlistSuggestion, CyroWallConfig, ErrorCode, IncidentJournalEvent, ManualReviewDecision,
+    OperationMode, ProtectedRootConfig, ReconstructedIncident, ResponseController,
     ResumeExecutionRequest, SessionAlert, SessionAlertKind, StopOwnership, evaluate_stop_ownership,
-    execute_verified_resume, record_manual_review_in_journal, suggest_allowlist_for_incident,
+    suggest_allowlist_for_incident,
 };
 use cyrowall_events::{
     AttributionConfidence, IpcRequest, IpcResponse, MAX_IPC_NOTIFICATIONS_PER_POLL,
@@ -60,13 +60,14 @@ pub struct DaemonStatusMetrics {
     pub degraded_reasons: Vec<String>,
 }
 
-/// Stateful IPC handler backed by the validated config, root-only hash-chained incident journal,
+/// Stateful IPC handler backed by the validated config, single unified `ResponseController`
+/// (owning the root-only hash-chained incident journal and active suspended process table),
 /// and bounded redacted notification queue.
 pub struct DaemonIpcHandler {
     pub config: CyroWallConfig,
     config_path: Option<PathBuf>,
-    journal: IncidentJournal,
-    ops: LinuxProcessControlOps,
+    response_controller: ResponseController<LinuxProcessControlOps>,
+    config_generation: u64,
     pub metrics: DaemonStatusMetrics,
     notifications: VecDeque<BufferedNotification>,
     next_notif_seq: u64,
@@ -78,14 +79,14 @@ impl DaemonIpcHandler {
     pub fn new(
         config: CyroWallConfig,
         config_path: Option<PathBuf>,
-        journal: IncidentJournal,
+        response_controller: ResponseController<LinuxProcessControlOps>,
         metrics: DaemonStatusMetrics,
     ) -> Self {
         let mut handler = Self {
             config,
             config_path,
-            journal,
-            ops: LinuxProcessControlOps::new(),
+            response_controller,
+            config_generation: 0,
             metrics,
             notifications: VecDeque::with_capacity(MAX_BUFFERED_NOTIFICATIONS),
             next_notif_seq: 1,
@@ -96,10 +97,21 @@ impl DaemonIpcHandler {
         handler
     }
 
+    /// Monotonically incremented whenever IPC mutates `mode` or `protected_roots`.
+    pub fn config_generation(&self) -> u64 {
+        self.config_generation
+    }
+
+    /// Mutable access to the single daemon `ResponseController` (shared by live monitoring & IPC).
+    #[cfg_attr(not(all(target_os = "linux", feature = "fanotify")), allow(dead_code))]
+    pub fn response_controller_mut(&mut self) -> &mut ResponseController<LinuxProcessControlOps> {
+        &mut self.response_controller
+    }
+
     /// Seeds bounded redacted notifications for any open suspended or recent alert incidents
     /// already present in the verified journal (e.g. after daemon restart, `ADR-007`).
     fn seed_notifications_from_journal(&mut self) {
-        let Ok(state) = self.journal.load_verified() else {
+        let Ok(state) = self.response_controller.journal().load_verified() else {
             return;
         };
         for inc in state.incidents.values() {
@@ -108,52 +120,79 @@ impl DaemonIpcHandler {
             {
                 continue;
             }
-            let view = inc.to_redacted_view();
-            let owner_uid = inc.target.as_ref().map(|t| t.uid);
-            let (kind, urgency, suppressible, safe_actions) = if view.is_open_suspended {
-                (
-                    NotificationKindWire::ProcessSuspended,
-                    NotificationUrgencyWire::Critical,
-                    false,
-                    vec![
-                        "inspect".to_owned(),
-                        "resume".to_owned(),
-                        "false_positive".to_owned(),
-                    ],
-                )
-            } else {
-                (
-                    NotificationKindWire::AlertOnly,
-                    NotificationUrgencyWire::Normal,
-                    true,
-                    vec!["inspect".to_owned(), "false_positive".to_owned()],
-                )
-            };
-            let reasons: Vec<String> = view
-                .evidence
-                .iter()
-                .take(4)
-                .map(|e| sanitize_untrusted_text(&format!("{:?}: {}", e.signal, e.summary), 96))
-                .collect();
-            self.push_notification(
-                owner_uid,
-                RedactedNotificationEvent {
-                    seq: 0,
-                    wall_time_ms: inc.updated_wall_time_ms,
-                    kind,
-                    urgency,
-                    suppressible,
-                    incident_id: Some(view.incident_id),
-                    process_comm_sanitized: view.process_comm_sanitized,
-                    risk_level: format!("{:?}", view.risk_level),
-                    confidence: view.confidence,
-                    protected_root_label: view.protected_root_label,
-                    affected_file_count: view.affected_file_count,
-                    reasons,
-                    safe_actions,
-                },
-            );
+            self.push_reconstructed_incident_notification(inc, None);
         }
+    }
+
+    /// Publishes a redacted notification for a newly recorded or updated live incident so
+    /// `cyrowall-agent` (desktop notifications) and `cyrowall-ui` receive real-time updates
+    /// without exposing full paths or violating per-UID isolation (`SR-MULTI-02`).
+    #[cfg_attr(not(all(target_os = "linux", feature = "fanotify")), allow(dead_code))]
+    pub fn publish_incident_notification(
+        &mut self,
+        incident_id: &str,
+        fallback_owner_uid: Option<u32>,
+    ) -> bool {
+        let Ok(state) = self.response_controller.journal().load_verified() else {
+            return false;
+        };
+        let Some(inc) = state.incidents.get(incident_id) else {
+            return false;
+        };
+        self.push_reconstructed_incident_notification(inc, fallback_owner_uid);
+        true
+    }
+
+    fn push_reconstructed_incident_notification(
+        &mut self,
+        inc: &ReconstructedIncident,
+        fallback_owner_uid: Option<u32>,
+    ) {
+        let view = inc.to_redacted_view();
+        let owner_uid = inc.target.as_ref().map(|t| t.uid).or(fallback_owner_uid);
+        let (kind, urgency, suppressible, safe_actions) = if view.is_open_suspended {
+            (
+                NotificationKindWire::ProcessSuspended,
+                NotificationUrgencyWire::Critical,
+                false,
+                vec![
+                    "inspect".to_owned(),
+                    "resume".to_owned(),
+                    "false_positive".to_owned(),
+                ],
+            )
+        } else {
+            (
+                NotificationKindWire::AlertOnly,
+                NotificationUrgencyWire::Normal,
+                true,
+                vec!["inspect".to_owned(), "false_positive".to_owned()],
+            )
+        };
+        let reasons: Vec<String> = view
+            .evidence
+            .iter()
+            .take(4)
+            .map(|e| sanitize_untrusted_text(&format!("{:?}: {}", e.signal, e.summary), 96))
+            .collect();
+        self.push_notification(
+            owner_uid,
+            RedactedNotificationEvent {
+                seq: 0,
+                wall_time_ms: inc.updated_wall_time_ms,
+                kind,
+                urgency,
+                suppressible,
+                incident_id: Some(view.incident_id),
+                process_comm_sanitized: view.process_comm_sanitized,
+                risk_level: format!("{:?}", view.risk_level),
+                confidence: view.confidence,
+                protected_root_label: view.protected_root_label,
+                affected_file_count: view.affected_file_count,
+                reasons,
+                safe_actions,
+            },
+        );
     }
 
     /// Pushes a redacted notification into the bounded queue for `cyrowall-agent`.
@@ -245,7 +284,7 @@ impl DaemonIpcHandler {
         {
             self.agent_disconnect_logged = true;
             let wall_ms = now_wall_ms();
-            let _ = self.journal.append(
+            let _ = self.response_controller.journal_mut().append(
                 format!("sys-agent-drop-{wall_ms}"),
                 wall_ms,
                 0,
@@ -411,7 +450,7 @@ impl IpcRequestHandler for DaemonIpcHandler {
         reason: &str,
     ) {
         let wall_ms = now_wall_ms();
-        let _ = self.journal.append(
+        let _ = self.response_controller.journal_mut().append(
             format!("sys-auth-deny-{wall_ms}"),
             wall_ms,
             0,
@@ -436,7 +475,8 @@ impl DaemonIpcHandler {
             .map(|r| sanitize_untrusted_text(&r.label, 64).replace(['/', '\\'], "_"))
             .collect();
 
-        let (open_suspended, unresolved, journal_corrupt) = match self.journal.load_verified() {
+        let (open_suspended, unresolved, journal_corrupt) =
+            match self.response_controller.journal().load_verified() {
             Ok(state) => {
                 let open = state
                     .incidents
@@ -503,7 +543,7 @@ impl DaemonIpcHandler {
         limit: u8,
         open_only: bool,
     ) -> IpcResponse {
-        let state = match self.journal.load_verified() {
+        let state = match self.response_controller.journal().load_verified() {
             Ok(s) => s,
             Err(err) => {
                 return IpcResponse::Error {
@@ -542,7 +582,7 @@ impl DaemonIpcHandler {
     }
 
     fn handle_get_incident_detail(&self, peer: &PeerCredentials, incident_id: &str) -> IpcResponse {
-        let state = match self.journal.load_verified() {
+        let state = match self.response_controller.journal().load_verified() {
             Ok(s) => s,
             Err(err) => {
                 return IpcResponse::Error {
@@ -565,7 +605,8 @@ impl DaemonIpcHandler {
             };
         }
         let view = inc.to_redacted_view();
-        let ownership = evaluate_stop_ownership(&state, incident_id, &self.ops);
+        let ownership =
+            evaluate_stop_ownership(&state, incident_id, self.response_controller.ops());
         let summary = match RedactedIncidentSummary::new_redacted(
             &view.incident_id,
             inc.created_wall_time_ms,
@@ -701,20 +742,30 @@ impl DaemonIpcHandler {
                 message: sanitize_untrusted_text(&err, 220),
             };
         }
+        if let Err(err) = self
+            .response_controller
+            .update_policy(candidate.response.clone(), candidate.mode)
+        {
+            return IpcResponse::Error {
+                code: err.code().as_str().to_owned(),
+                message: sanitize_untrusted_text(&err.to_string(), 220),
+            };
+        }
         let prev = self.config.mode;
         self.config = candidate;
+        self.config_generation = self.config_generation.saturating_add(1);
 
         let wall_ms = now_wall_ms();
         let mut open_ids = Vec::new();
         if target_mode == OperationMode::Off
-            && let Ok(state) = self.journal.load_verified()
+            && let Ok(state) = self.response_controller.journal().load_verified()
         {
             open_ids = state
                 .open_suspended_incidents()
                 .into_iter()
                 .map(|i| i.incident_id.clone())
                 .collect();
-            let _ = self.journal.append(
+            let _ = self.response_controller.journal_mut().append(
                 format!("sys-disable-{wall_ms}"),
                 wall_ms,
                 0,
@@ -727,7 +778,7 @@ impl DaemonIpcHandler {
         }
 
         let summary = format!("mode changed {:?} -> {:?}", prev, target_mode);
-        let _ = self.journal.append(
+        let _ = self.response_controller.journal_mut().append(
             format!("sys-mode-{wall_ms}"),
             wall_ms,
             0,
@@ -783,7 +834,7 @@ impl DaemonIpcHandler {
         user_confirmed: bool,
         confirm_ambiguous: bool,
     ) -> IpcResponse {
-        let state = match self.journal.load_verified() {
+        let state = match self.response_controller.journal().load_verified() {
             Ok(s) => s,
             Err(err) => {
                 return IpcResponse::Error {
@@ -805,10 +856,8 @@ impl DaemonIpcHandler {
             };
         }
 
-        match execute_verified_resume(
-            &mut self.journal,
+        match self.response_controller.resume_incident(
             incident_id,
-            &self.ops,
             ResumeExecutionRequest {
                 actor_uid: peer.uid,
                 via_emergency_cli: false,
@@ -906,9 +955,10 @@ impl DaemonIpcHandler {
             };
         }
         self.config = candidate;
+        self.config_generation = self.config_generation.saturating_add(1);
 
         let wall_ms = now_wall_ms();
-        let _ = self.journal.append(
+        let _ = self.response_controller.journal_mut().append(
             format!("sys-protect-{wall_ms}"),
             wall_ms,
             0,
@@ -988,7 +1038,17 @@ impl DaemonIpcHandler {
                 message: sanitize_untrusted_text(&err, 220),
             };
         }
+        if let Err(err) = self
+            .response_controller
+            .update_policy(candidate.response.clone(), candidate.mode)
+        {
+            return IpcResponse::Error {
+                code: err.code().as_str().to_owned(),
+                message: sanitize_untrusted_text(&err.to_string(), 220),
+            };
+        }
         self.config = candidate;
+        self.config_generation = self.config_generation.saturating_add(1);
 
         let wall_ms = now_wall_ms();
         let summary = if downgraded {
@@ -998,7 +1058,7 @@ impl DaemonIpcHandler {
         } else {
             format!("removed protected root label='{label}'")
         };
-        let _ = self.journal.append(
+        let _ = self.response_controller.journal_mut().append(
             format!("sys-unprotect-{wall_ms}"),
             wall_ms,
             0,
@@ -1019,7 +1079,7 @@ impl DaemonIpcHandler {
         incident_id: &str,
         note: &str,
     ) -> IpcResponse {
-        let state = match self.journal.load_verified() {
+        let state = match self.response_controller.journal().load_verified() {
             Ok(s) => s,
             Err(err) => {
                 return IpcResponse::Error {
@@ -1041,8 +1101,7 @@ impl DaemonIpcHandler {
             };
         }
         let suggestion = suggest_allowlist_for_incident(inc);
-        if let Err(err) = record_manual_review_in_journal(
-            &mut self.journal,
+        if let Err(err) = self.response_controller.record_manual_review(
             incident_id,
             peer.uid,
             ManualReviewDecision::ConfirmedFalsePositive,
@@ -1108,7 +1167,7 @@ impl DaemonIpcHandler {
         self.agent_last_seen = Some((peer.uid, Instant::now()));
         self.agent_disconnect_logged = false;
         let wall_ms = now_wall_ms();
-        let _ = self.journal.append(
+        let _ = self.response_controller.journal_mut().append(
             format!("sys-agent-reg-{wall_ms}"),
             wall_ms,
             0,
@@ -1158,5 +1217,233 @@ pub fn resolve_socket_owner_check(
         None
     } else {
         Some(0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cyrowall_core::{
+        IncidentJournal, ResponseContext, ResponseDecision, RiskAssessment, RiskLevel,
+        SelfProcessIdentity, WindowMetricsSnapshot,
+    };
+    use cyrowall_events::{NamespaceIsolation, ProcessIdentity};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_test_dir(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "cyrowall-ipc-handler-{tag}-{}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).expect("create test dir");
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).expect("chmod test dir");
+        dir
+    }
+
+    fn current_peer(path: &Path) -> PeerCredentials {
+        let meta = fs::metadata(path).expect("stat test dir");
+        PeerCredentials {
+            pid: std::process::id(),
+            uid: meta.uid(),
+            gid: meta.gid(),
+            start_time_ticks: Some(12345),
+        }
+    }
+
+    #[test]
+    fn ipc_mutations_increment_generation_sync_controller_and_preserve_journal_chain() {
+        let root = unique_test_dir("gen-sync");
+        let watch_dir = root.join("ProtectedDocs");
+        let inc_dir = root.join("incidents");
+        let cfg_path = root.join("cyrowall.toml");
+        fs::create_dir_all(&watch_dir).expect("create watch dir");
+        fs::create_dir_all(&inc_dir).expect("create incident dir");
+        fs::set_permissions(&inc_dir, fs::Permissions::from_mode(0o700))
+            .expect("chmod incident dir");
+
+        let mut cfg = CyroWallConfig::default();
+        cfg.response.incident_dir = inc_dir.clone();
+        let journal = IncidentJournal::open_in_dir(&inc_dir, cfg.retention.incident_max_mib)
+            .expect("open journal");
+        let ctrl = ResponseController::new(
+            cfg.response.clone(),
+            cfg.mode,
+            journal,
+            LinuxProcessControlOps::new(),
+            SelfProcessIdentity::capture_current(),
+        )
+        .expect("build response controller");
+        let mut handler =
+            DaemonIpcHandler::new(cfg, Some(cfg_path), ctrl, DaemonStatusMetrics::default());
+        let peer = current_peer(&watch_dir);
+
+        assert_eq!(handler.config_generation(), 0);
+        assert_eq!(
+            handler.response_controller_mut().mode(),
+            OperationMode::AlertOnly
+        );
+
+        // 1. Protect folder -> generation increments to 1
+        let resp = handler.handle_request(
+            &peer,
+            IpcRequest::ProtectRoot {
+                label: "Docs".to_owned(),
+                path: watch_dir.to_string_lossy().into_owned(),
+                user_confirmed: true,
+            },
+            Some("org.cyrowall.manage-scope"),
+        );
+        assert!(matches!(resp, IpcResponse::Ack { .. }), "got {resp:?}");
+        assert_eq!(handler.config_generation(), 1);
+
+        // 2. Switch mode to SUSPEND -> controller policy updates live & generation increments to 2
+        let resp = handler.handle_request(
+            &peer,
+            IpcRequest::RequestModeChange {
+                target_mode: OperationModeWire::Suspend,
+                user_confirmed: true,
+                suspend_risk_acknowledged: true,
+            },
+            Some("org.cyrowall.change-mode"),
+        );
+        assert!(matches!(resp, IpcResponse::Ack { .. }), "got {resp:?}");
+        assert_eq!(handler.config_generation(), 2);
+        assert_eq!(
+            handler.response_controller_mut().mode(),
+            OperationMode::Suspend
+        );
+
+        // 3. Switch back to ALERT_ONLY and record a live alert through the unified controller
+        let resp = handler.handle_request(
+            &peer,
+            IpcRequest::RequestModeChange {
+                target_mode: OperationModeWire::AlertOnly,
+                user_confirmed: true,
+                suspend_risk_acknowledged: false,
+            },
+            Some("org.cyrowall.change-mode"),
+        );
+        assert!(matches!(resp, IpcResponse::Ack { .. }), "got {resp:?}");
+        assert_eq!(handler.config_generation(), 3);
+        assert_eq!(
+            handler.response_controller_mut().mode(),
+            OperationMode::AlertOnly
+        );
+
+        let assessment = RiskAssessment {
+            score: 80,
+            raw_behavioral_score: 80,
+            level: RiskLevel::High,
+            confidence: AttributionConfidence::High,
+            telemetry_degraded: false,
+            action_eligible: false,
+            allowlist_anomaly_audit: false,
+            target_process: Some(ProcessIdentity {
+                pid: std::process::id(),
+                uid: peer.uid,
+                gid: peer.gid,
+                start_time_ticks: Some(12345),
+                pidfd_verified: true,
+                untrusted_comm: "sim-test".to_owned(),
+                confidence: AttributionConfidence::High,
+                namespace_isolation: NamespaceIsolation::Host,
+            }),
+            evidence: Vec::new(),
+            metrics: WindowMetricsSnapshot {
+                distinct_files: 12,
+                ..WindowMetricsSnapshot::default()
+            },
+        };
+        let decision = handler.response_controller_mut().handle_assessment(
+            &assessment,
+            &ResponseContext {
+                protected_root_label: "Docs".to_owned(),
+                affected_file_count: 12,
+                first_suspicious_event_ns: Some(100),
+                sample_paths_root_only: vec!["file_01.txt".to_owned()],
+                group_label: None,
+            },
+            None,
+            now_wall_ms(),
+            1_000,
+        );
+        let incident_id = match decision {
+            ResponseDecision::AlertOnly { incident_id, .. } => incident_id,
+            other => panic!("expected AlertOnly decision, got {other:?}"),
+        };
+
+        assert!(handler.publish_incident_notification(&incident_id, Some(peer.uid)));
+
+        // Owner sees the redacted notification with exact root label & count
+        match handler.handle_request(
+            &peer,
+            IpcRequest::PollNotifications {
+                since_seq: 0,
+                limit: 16,
+            },
+            None,
+        ) {
+            IpcResponse::Notifications { items, .. } => {
+                let found = items
+                    .iter()
+                    .find(|n| n.incident_id.as_deref() == Some(incident_id.as_str()))
+                    .expect("expected live incident notification");
+                assert_eq!(found.protected_root_label, "Docs");
+                assert_eq!(found.affected_file_count, 12);
+            }
+            other => panic!("unexpected poll response: {other:?}"),
+        }
+
+        // Another non-root user MUST NOT see this user's incident notification (SR-MULTI-02)
+        let other_peer = PeerCredentials {
+            pid: 999_999,
+            uid: peer.uid.saturating_add(1).max(1),
+            gid: peer.gid,
+            start_time_ticks: Some(54321),
+        };
+        match handler.handle_request(
+            &other_peer,
+            IpcRequest::PollNotifications {
+                since_seq: 0,
+                limit: 16,
+            },
+            None,
+        ) {
+            IpcResponse::Notifications { items, .. } => {
+                assert!(
+                    !items
+                        .iter()
+                        .any(|n| n.incident_id.as_deref() == Some(incident_id.as_str())),
+                    "cross-UID notification leak detected"
+                );
+            }
+            other => panic!("unexpected poll response: {other:?}"),
+        }
+
+        // Hash-chained journal must remain 100% intact across interleaved IPC + live writes
+        let verified = handler
+            .response_controller_mut()
+            .journal()
+            .load_verified()
+            .expect("journal hash chain must remain valid");
+        assert!(verified.incidents.contains_key(&incident_id));
+
+        // 4. Unprotect folder -> generation increments to 4
+        let resp = handler.handle_request(
+            &peer,
+            IpcRequest::UnprotectRoot {
+                label: "Docs".to_owned(),
+                user_confirmed: true,
+            },
+            Some("org.cyrowall.manage-scope"),
+        );
+        assert!(matches!(resp, IpcResponse::Ack { .. }), "got {resp:?}");
+        assert_eq!(handler.config_generation(), 4);
+
+        let _ = fs::remove_dir_all(&root);
     }
 }
