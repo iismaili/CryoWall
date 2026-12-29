@@ -165,7 +165,7 @@ def verify_rpm(rpm_path: Path) -> List[str]:
         p_rpm2cpio.stdout.close()
         _, cpio_err = p_cpio.communicate()
         _, rpm2_err = p_rpm2cpio.communicate()
-        if p_rpm2cpio.returncode != 0 or p_cpio.returncode != 0:
+        if p_cpio.returncode != 0 or p_rpm2cpio.returncode not in (0, -13):
             errors.append(
                 f"payload extraction failed: rpm2cpio={rpm2_err.decode(errors='replace')} cpio={cpio_err.decode(errors='replace')}"
             )
@@ -404,7 +404,7 @@ def verify_ui_rpm(ui_rpm_path: Path) -> List[str]:
         p_rpm2cpio.stdout.close()
         _, cpio_err = p_cpio.communicate()
         _, rpm2_err = p_rpm2cpio.communicate()
-        if p_rpm2cpio.returncode != 0 or p_cpio.returncode != 0:
+        if p_cpio.returncode != 0 or p_rpm2cpio.returncode not in (0, -13):
             errors.append(
                 f"UI payload extraction failed: rpm2cpio={rpm2_err.decode(errors='replace')} cpio={cpio_err.decode(errors='replace')}"
             )

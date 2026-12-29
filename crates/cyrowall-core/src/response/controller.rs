@@ -271,6 +271,20 @@ impl<P: ProcessControlOps> ResponseController<P> {
         self.mode
     }
 
+    /// Dynamically updates response policy and operational mode (e.g., on live IPC `mode`
+    /// or `unprotect` changes) while preserving open suspended tracking and the single
+    /// hash-chained incident journal.
+    pub fn update_policy(
+        &mut self,
+        config: ResponseConfig,
+        mode: OperationMode,
+    ) -> Result<(), CyroWallError> {
+        config.validate()?;
+        self.config = config;
+        self.mode = mode;
+        Ok(())
+    }
+
     pub const fn stats(&self) -> ResponseStats {
         self.stats
     }

@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "verdict": "PASS",
+  "abort_or_fail_reason": null,
+  "attempts": 1,
+  "auto_retry_enabled": false,
+  "vm_environment": {
+    "is_vm": true,
+    "is_container": false,
+    "virt_type": "oracle",
+    "detection_source": "systemd-detect-virt --vm",
+    "dmi_hint": "innotek GmbH VirtualBox"
+  },
+  "vm_snapshot_ref": "vm-snap-2026-12-26-pre-phase4",
+  "isolation_mode": "cgroup_and_pgroup",
+  "child_identity": {
+    "pid": 1721,
+    "start_time_ticks": 47710,
+    "pgid": 1721,
+    "sid": 1721,
+    "uid": 0,
+    "cgroup_path": "/user.slice/user-1000.slice/session-14.scope/cyrowall-testlab-child-run-20261226T163605Z-0c90362bb3b",
+    "run_id": "run-20261226T163605Z-0c90362bb3bd"
+  },
+  "child_pgroup_isolated": true,
+  "child_session_isolated": true,
+  "pidfd_used": true,
+  "watchdog_pid": 1736,
+  "watchdog_isolated": true,
+  "watchdog_report": {
+    "status": "child_exited",
+    "watchdog_pid": 1736,
+    "watchdog_pgid": 1736,
+    "watchdog_sid": 1736,
+    "child_pid": 1721,
+    "child_start_time_ticks": 47710,
+    "trigger": "child_exited",
+    "collateral_parent_stopped": false,
+    "recovery": null,
+    "report_path_masked": "/tmp/cyrowall-testlab-wd-cyv4apit/watchdog_report.json",
+    "elapsed_secs": 2.4279
+  },
+  "suspended_observed": true,
+  "service_api_verified": true,
+  "service_api_incident_id": "inc-1798302967810-28",
+  "service_api_emergency_status_before": {
+    "journal_verified": true,
+    "total_records": 28,
+    "open_suspended_count": 1,
+    "open_incidents": [
+      {
+        "incident_id": "inc-1798302967810-28",
+        "incident_status": "suspend_pending_write_ahead",
+        "ownership": {
+          "ownership": "not_stopped",
+          "current_state": "disk_sleep"
+        },
+        "expected_pid": 1721,
+        "expected_start_time_ticks": 47710,
+        "expected_uid": 0,
+        "observed_state": "disk_sleep",
+        "observed_tracer_pid": 0,
+        "process_comm_sanitized": "python3",
+        "exe_basename": "python3.12",
+        "requires_double_confirmation": false,
+        "mvp_boundary": {
+          "resume_available": true,
+          "resume_requires_confirmation": true,
+          "terminate_available": false,
+          "terminate_note": "Terminate (SIGKILL/SIGTERM) is disabled in CyroWall MVP; only reversible SIGSTOP/SIGCONT is supported.",
+          "process_tree_action": "Parent/sibling process-tree suspension is disabled in MVP; lineage is displayed as context only."
+        }
+      }
+    ],
+    "pidfd_supported": true,
+    "caller_euid": 0,
+    "daemon_required": false
+  },
+  "service_api_emergency_status_after": {
+    "journal_verified": true,
+    "total_records": 31,
+    "open_suspended_count": 0,
+    "open_incidents": [],
+    "pidfd_supported": true,
+    "caller_euid": 0,
+    "daemon_required": false
+  },
+  "service_api_incident_show": {
+    "allowlist_suggestion_eligible": false,
+    "attribution_confidence": "high",
+    "incident_redacted": {
+      "affected_file_count": 12,
+      "attribution_summary": {
+        "comm_spoofed": true,
+        "confidence": "high",
+        "evidence_count": 9,
+        "exe_basename": "python3.12",
+        "exe_deleted": false,
+        "exe_memfd": false,
+        "exe_sha256_prefix": "6aadb2fdb67d93ed",
+        "interpreter_name": "python3.12",
+        "launch_hints": [
+          "parent_interactive_terminal"
+        ],
+        "ld_preload_detected": false,
+        "lineage_basenames": [
+          "python3.12",
+          "sudo",
+          "bash",
+          "sshd"
+        ],
+        "namespace_isolation": "host",
+        "package_owner": "unavailable",
+        "pid": 1721,
+        "pidfd_verified": true,
+        "script_basename": null,
+        "session_id": 14,
+        "start_time_ticks": 47710,
+        "systemd_unit": "session-14.scope",
+        "uid": 0,
+        "untrusted_comm": "python3"
+      },
+      "available_actions_mvp": {
+        "process_tree_action": "Parent/sibling process-tree suspension is disabled in MVP; lineage is displayed as context only.",
+        "resume_available": true,
+        "resume_requires_confirmation": true,
+        "terminate_available": false,
+        "terminate_note": "Terminate (SIGKILL/SIGTERM) is disabled in CyroWall MVP; only reversible SIGSTOP/SIGCONT is supported."
+      },
+      "confidence": "high",
+      "created_wall_time_ms": 1798302967810,
+      "cyrowall_action": "SIGSTOP",
+      "evasion_count": 0,
+      "evidence": [
+        {
+          "category": "file_velocity",
+          "points": 30,
+          "raw_value": 55,
+          "signal": "write_burst",
+          "summary": "Sustained file write/create burst (55 ops in sliding window)"
+        },
+        {
+          "category": "scope_spread",
+          "points": 20,
+          "raw_value": 12,
+          "signal": "distinct_files_spread",
+          "summary": "12 distinct protected files modified in active window"
+        },
+        {
+          "category": "scope_spread",
+          "points": 24,
+          "raw_value": 12,
+          "signal": "distinct_dirs_spread",
+          "summary": "Modifications spanned 12 distinct directories in active window"
+        },
+        {
+          "category": "mutation_pattern",
+          "points": 22,
+          "raw_value": 11,
+          "signal": "extension_change",
+          "summary": "File extension mutations detected on 11 operations (corroborating signal only)"
+        }
+      ],
+      "exe_basename": "python3.12",
+      "fan_out_active_peers": 0,
+      "files_lost_before_stop": null,
+      "incident_id": "inc-1798302967810-28",
+      "is_open_suspended": true,
+      "lineage_context": [
+        {
+          "exe_basename": "python3.12",
+          "pid": 1717,
+          "start_time_ticks": 47701,
+          "untrusted_comm": "python3"
+        },
+        {
+          "exe_basename": "sudo",
+          "pid": 1716,
+          "start_time_ticks": 46720,
+          "untrusted_comm": "sudo"
+        },
+        {
+          "exe_basename": "bash",
+          "pid": 1713,
+          "start_time_ticks": 46712,
+          "untrusted_comm": "bash"
+        },
+        {
+          "exe_basename": "sshd",
+          "pid": 1712,
+          "start_time_ticks": 46712,
+          "untrusted_comm": "sshd"
+        }
+      ],
+      "pid": 1721,
+      "pre_existing_stop_detected": false,
+      "process_comm_sanitized": "python3",
+      "protected_root_label": "P4_work_11",
+      "re_suspend_attempts": 0,
+      "risk_level": "CRITICAL",
+      "risk_score": 96,
+      "start_time_ticks": 47710,
+      "status": "suspend_pending_write_ahead",
+      "stop_latency_ns": null,
+      "uid": 0,
+      "updated_wall_time_ms": 1798302967810
+    },
+    "mvp_action_boundary": {
+      "process_tree_action": "Parent/sibling process-tree suspension is disabled in MVP; lineage is displayed as context only.",
+      "resume_available": true,
+      "resume_requires_confirmation": true,
+      "terminate_available": false,
+      "terminate_note": "Terminate (SIGKILL/SIGTERM) is disabled in CyroWall MVP; only reversible SIGSTOP/SIGCONT is supported."
+    },
+    "redaction_note": "Sensitive full paths are redacted by default. Authorized administrators may pass `--sensitive` (audited).",
+    "stop_ownership": {
+      "exe_basename": "python3.12",
+      "expected_pid": 1721,
+      "expected_start_time_ticks": 47710,
+      "expected_uid": 0,
+      "incident_id": "inc-1798302967810-28",
+      "incident_status": "suspend_pending_write_ahead",
+      "mvp_boundary": {
+        "process_tree_action": "Parent/sibling process-tree suspension is disabled in MVP; lineage is displayed as context only.",
+        "resume_available": true,
+        "resume_requires_confirmation": true,
+        "terminate_available": false,
+        "terminate_note": "Terminate (SIGKILL/SIGTERM) is disabled in CyroWall MVP; only reversible SIGSTOP/SIGCONT is supported."
+      },
+      "observed_state": "disk_sleep",
+      "observed_tracer_pid": 0,
+      "ownership": {
+        "current_state": "disk_sleep",
+        "ownership": "not_stopped"
+      },
+      "process_comm_sanitized": "python3",
+      "requires_double_confirmation": false
+    }
+  },
+  "service_api_resume_result": {
+    "incident_id": "inc-1798302967810-28",
+    "ownership": {
+      "ownership": "cyrowall_owned"
+    },
+    "signal_outcome": {
+      "outcome": "delivered",
+      "mechanism": "pidfd_send_signal"
+    },
+    "via_emergency_cli": true
+  },
+  "writes_before_suspend": 33,
+  "writes_after_suspend": 0,
+  "writes_stopped_while_suspended": true,
+  "collateral_damage_detected": false,
+  "collateral_findings": [],
+  "no_suspended_processes_remaining": true,
+  "scope_restored": true,
+  "child_cleanup_ok": true
+}

@@ -100,14 +100,27 @@ fn live_create_write_close_rename_delete_in_sandbox() {
     );
 
     let my_pid = std::process::id();
+    let mut alpha_ino = None;
+    let mut beta_ino = None;
     for env in &events {
         assert_eq!(env.event.protected_root_label, "SandboxDocs");
         assert!(env.event.device_id.is_some());
         assert!(env.event.inode.is_some());
+        if env.event.relative_path_root_only.as_deref() == Some("alpha.txt") {
+            alpha_ino = env.event.inode;
+        }
+        if env.event.relative_path_root_only.as_deref() == Some("beta.txt") {
+            beta_ino = env.event.inode;
+        }
         let proc_id = env.event.process.as_ref().expect("process identity");
         assert_eq!(proc_id.pid, my_pid);
         assert!(proc_id.start_time_ticks.is_some());
     }
+    assert!(alpha_ino.is_some() && beta_ino.is_some());
+    assert_ne!(
+        alpha_ino, beta_ino,
+        "DFID_NAME sibling files in the same directory must have distinct entry fingerprints"
+    );
 }
 
 #[test]

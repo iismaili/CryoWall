@@ -177,8 +177,11 @@ pub fn init_notify_group(prefer_pidfd: bool) -> Result<NotifyGroupInit, CyroWall
 pub enum InstalledMarkScope {
     /// Privileged `FAN_MARK_FILESYSTEM` (covers subdirectories and bind mounts; filtered in user space).
     Filesystem,
-    /// Unprivileged/fallback `FAN_MARK_INODE | FAN_MARK_ONLYDIR` (non-recursive; surfaced transparently).
+    /// Directory-scoped `FAN_MARK_INODE | FAN_MARK_ONLYDIR` (selected explicitly or when
+    /// `FAN_MARK_FILESYSTEM` is rejected by a subvolume filesystem such as Fedora Btrfs with `EXDEV`).
     InodeDirectory,
+    /// Unprivileged fallback `FAN_MARK_INODE | FAN_MARK_ONLYDIR` after `FAN_MARK_FILESYSTEM` returned `EPERM`.
+    InodeDirectoryPrivilegeFallback,
 }
 
 /// Installs a strictly notify-only mark on `path` (`FAN_MARK_DONT_FOLLOW` always enforced).
@@ -195,6 +198,7 @@ pub fn add_notify_mark(
     let safe_fs_mask = sanitize_notify_mask(fs_mask);
     let safe_inode_mask = sanitize_notify_mask(inode_mask);
 
+    let mut privilege_fallback = false;
     if prefer_filesystem {
         let flags = libc::FAN_MARK_ADD | libc::FAN_MARK_FILESYSTEM | libc::FAN_MARK_DONT_FOLLOW;
         // SAFETY: `fan_fd` is a valid open fanotify descriptor and `c_path` is NUL-terminated.
@@ -211,10 +215,17 @@ pub fn add_notify_mark(
             return Ok(InstalledMarkScope::Filesystem);
         }
         let err = io::Error::last_os_error();
-        if err.raw_os_error() != Some(libc::EPERM) {
-            return Err(CyroWallError::Io(err));
+        match err.raw_os_error() {
+            Some(libc::EPERM) => {
+                // On EPERM, fall through explicitly to unprivileged inode directory mark.
+                privilege_fallback = true;
+            }
+            Some(libc::EXDEV | libc::EOPNOTSUPP | libc::ENODEV) => {
+                // On Btrfs subvolumes (Fedora default `/home`), Linux forbids `FAN_MARK_FILESYSTEM`
+                // with `FAN_REPORT_DFID_NAME` (`EXDEV`). Fall back cleanly to directory-scoped inode marks.
+            }
+            _ => return Err(CyroWallError::Io(err)),
         }
-        // On EPERM, fall through explicitly to unprivileged inode directory mark.
     }
 
     let inode_flags = libc::FAN_MARK_ADD | libc::FAN_MARK_ONLYDIR | libc::FAN_MARK_DONT_FOLLOW;
@@ -229,7 +240,11 @@ pub fn add_notify_mark(
         )
     };
     if rc == 0 {
-        Ok(InstalledMarkScope::InodeDirectory)
+        if privilege_fallback {
+            Ok(InstalledMarkScope::InodeDirectoryPrivilegeFallback)
+        } else {
+            Ok(InstalledMarkScope::InodeDirectory)
+        }
     } else {
         let err = io::Error::last_os_error();
         if err.raw_os_error() == Some(libc::EPERM) {

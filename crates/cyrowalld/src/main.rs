@@ -8,6 +8,7 @@
 //! hooks are enabled by default (`SR-FAIL-01`, `SR-RESP-01`, `ADR-008`, `ADR-010`).
 
 mod ipc_handler;
+mod live_monitor;
 
 use std::fs;
 use std::io::Read;
@@ -19,16 +20,17 @@ use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
 use cyrowall_core::{
-    CyroWallConfig, CyroWallError, IncidentJournal, init_structured_logging,
-    parse_and_migrate_config,
+    CyroWallConfig, CyroWallError, IncidentJournal, ResponseController, SelfProcessIdentity,
+    init_structured_logging, parse_and_migrate_config,
 };
 use cyrowall_platform::{
-    LinuxPolkitAuthorizer, LocalIpcServer, PolkitAuthorizer, SdNotifyClient, SocketAccessPolicy,
-    StaticPolkitAuthorizer, install_shutdown_signal_handlers, probe_platform_capabilities,
-    shutdown_requested,
+    LinuxPolkitAuthorizer, LinuxProcessControlOps, LocalIpcServer, PolkitAuthorizer,
+    SdNotifyClient, SocketAccessPolicy, StaticPolkitAuthorizer, install_shutdown_signal_handlers,
+    probe_platform_capabilities, shutdown_requested,
 };
 
 use crate::ipc_handler::{DaemonIpcHandler, DaemonStatusMetrics, resolve_socket_owner_check};
+use crate::live_monitor::LiveMonitor;
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum SandboxPolkitMode {
@@ -150,14 +152,16 @@ fn run_bounded_observe(
     restarted: bool,
 ) -> Result<(), CyroWallError> {
     use std::collections::HashMap;
+    use std::path::{Component, Path};
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use cyrowall_core::{
         AsyncSnapshotWorker, CanaryEvaluation, CanaryManager, CreationHealth, DetectionEngine,
-        IncidentJournal, RedactedAuditRecord, ResponseContext, ResponseController, RiskLevel,
-        SelfProcessIdentity, SnapshotJobRequest, SnapshotKind, SourceAttribution,
-        SourceAttributionEngine,
+        EntropySampler, IncidentJournal, RedactedAuditRecord, ResponseContext, ResponseController,
+        RiskLevel, SampleOutcome, SelfProcessIdentity, SnapshotJobRequest, SnapshotKind,
+        SourceAttribution, SourceAttributionEngine,
     };
+    use cyrowall_events::EventKind;
     use cyrowall_platform::fanotify::{
         FanotifyAdapterConfig, LinuxFanotifyObserver, NotificationEventStream,
     };
@@ -198,6 +202,35 @@ fn run_bounded_observe(
         config.queues.max_tracked_processes,
         config.queues.window_secs,
     )?;
+    let mut entropy_sampler = EntropySampler::new(
+        config.detection.entropy,
+        config.queues.window_secs.saturating_mul(1_000_000_000),
+    );
+    let canonical_roots: HashMap<String, PathBuf> = config
+        .protected_roots
+        .iter()
+        .filter_map(|r| {
+            fs::canonicalize(&r.path)
+                .ok()
+                .map(|canon| (r.label.clone(), canon))
+        })
+        .collect();
+    let resolve_safe_sample_path = |root_label: &str, rel: &str| -> Option<PathBuf> {
+        if rel.is_empty() {
+            return None;
+        }
+        let base = canonical_roots.get(root_label)?;
+        let rel_path = Path::new(rel);
+        let mut full = base.clone();
+        for comp in rel_path.components() {
+            match comp {
+                Component::Normal(part) => full.push(part),
+                Component::CurDir => {}
+                Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+            }
+        }
+        Some(full)
+    };
     let mut attribution_engine =
         SourceAttributionEngine::new(config.attribution.clone(), LinuxProcAttributionProvider)?;
 
@@ -309,8 +342,27 @@ fn run_bounded_observe(
                 .as_ref()
                 .and_then(|p| ebpf_collector.lookup_process_context(p.pid))
                 .map(|c| c.to_group_context());
-            let assessment =
-                detection_engine.evaluate(&envelope.event, None, ebpf_group_ctx.as_ref(), None);
+            let entropy_obs = if config.detection.entropy.enabled
+                && !envelope.event.is_canary
+                && envelope.event.kind == EventKind::CloseWrite
+                && let Some(ref rel) = envelope.event.relative_path_root_only
+                && let Some(sample_path) =
+                    resolve_safe_sample_path(&envelope.event.protected_root_label, rel)
+            {
+                match entropy_sampler.sample_regular_file(&sample_path, envelope.event.monotonic_ns)
+                {
+                    Ok(SampleOutcome::Sampled(obs)) => Some(obs),
+                    Ok(_) | Err(_) => None,
+                }
+            } else {
+                None
+            };
+            let assessment = detection_engine.evaluate(
+                &envelope.event,
+                entropy_obs.as_ref(),
+                ebpf_group_ctx.as_ref(),
+                None,
+            );
             if assessment.level >= RiskLevel::High {
                 high_or_critical_risk_events = high_or_critical_risk_events.saturating_add(1);
                 let cached_attr = if let Some(ref proc_id) = assessment.target_process {
@@ -485,6 +537,7 @@ fn run_bounded_observe(
         "canary_stats": canary_mgr.as_ref().map(|m| m.stats()),
         "canary_alerts_count": canary_alerts_count,
         "detection_stats": detection_engine.stats(),
+        "entropy_stats": entropy_sampler.stats(),
         "high_or_critical_risk_events": high_or_critical_risk_events,
         "attribution_stats": attribution_engine.stats(),
         "attributions_resolved": attributions_resolved,
@@ -549,17 +602,30 @@ fn run_ipc_serve(
         config.retention.incident_max_mib,
     )?;
 
+    let mut response_controller = ResponseController::new(
+        config.response.clone(),
+        config.mode,
+        journal,
+        LinuxProcessControlOps::new(),
+        SelfProcessIdentity::capture_current(),
+    )?;
+
     // Check for orphaned / open suspended incidents from prior daemon lifecycle (`ADR-007`, Faz 13).
-    let (startup_open_suspended, journal_corrupt) = match journal.load_verified() {
-        Ok(state) => (state.open_suspended_incidents().len(), false),
-        Err(err) => {
-            tracing::error!(
-                error = %err,
-                "cyrowalld_startup_journal_integrity_degraded"
-            );
-            (0, true)
-        }
-    };
+    let now_wall_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis().min(u128::from(u64::MAX)) as u64)
+        .unwrap_or(0);
+    let (startup_open_suspended, journal_corrupt) =
+        match response_controller.reconcile_on_startup(now_wall_ms, 0) {
+            Ok(report) => (report.open_suspended_count, false),
+            Err(err) => {
+                tracing::error!(
+                    error = %err,
+                    "cyrowalld_startup_journal_integrity_degraded"
+                );
+                (0, true)
+            }
+        };
 
     if startup_open_suspended > 0 {
         tracing::warn!(
@@ -575,18 +641,24 @@ fn run_ipc_serve(
     } else {
         SocketAccessPolicy::LocalUsersWithPeerCred
     };
-    let mut server = LocalIpcServer::bind(socket_path, access_policy, expected_owner, authorizer)?;
+    let mut server = LocalIpcServer::bind(socket_path, access_policy, expected_owner, authorizer)?
+        .with_polkit_interaction(!allow_unprivileged_sandbox);
     let mode_label = format!("{:?}", config.mode);
     let roots_count = config.protected_roots.len();
     let mut handler = DaemonIpcHandler::new(
         config,
         config_path,
-        journal,
+        response_controller,
         DaemonStatusMetrics {
             restart_recovery_pending: restarted || startup_open_suspended > 0 || journal_corrupt,
             ..DaemonStatusMetrics::default()
         },
     );
+
+    let mut live_monitor = LiveMonitor::new(!allow_unprivileged_sandbox, restarted);
+    let mut last_applied_generation = handler.config_generation();
+    let initial_cfg = handler.config.clone();
+    live_monitor.reconcile(&initial_cfg, &mut handler);
 
     let sd_notify = SdNotifyClient::from_env();
     let ready_status = if startup_open_suspended > 0 {
@@ -615,6 +687,15 @@ fn run_ipc_serve(
         total_handled = total_handled.saturating_add(count as u64);
         handler.check_agent_heartbeat();
 
+        let current_generation = handler.config_generation();
+        if current_generation != last_applied_generation {
+            let updated_cfg = handler.config.clone();
+            live_monitor.reconcile(&updated_cfg, &mut handler);
+            last_applied_generation = current_generation;
+        }
+
+        let monitor_polled = live_monitor.tick(&mut handler, 10);
+
         if let Some(interval) = watchdog_interval
             && last_watchdog.elapsed() >= interval
         {
@@ -622,10 +703,12 @@ fn run_ipc_serve(
             last_watchdog = Instant::now();
         }
 
-        if count == 0 {
+        if count == 0 && !monitor_polled {
             thread::sleep(Duration::from_millis(10));
         }
     }
+
+    live_monitor.shutdown();
 
     let _ = sd_notify.notify_stopping("graceful shutdown");
     tracing::info!(

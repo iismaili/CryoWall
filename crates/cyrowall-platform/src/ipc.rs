@@ -762,9 +762,18 @@ impl LocalIpcClient {
         request: IpcRequest,
     ) -> Result<IpcResponse, CyroWallError> {
         verify_socket_endpoint(&self.socket_path, self.expected_owner_uid)?;
+        let is_privileged = matches!(
+            request.privilege_scope(),
+            IpcPrivilegeScope::PrivilegedPolkit { .. }
+        );
+        let read_timeout = if is_privileged {
+            self.io_timeout.max(Duration::from_secs(35))
+        } else {
+            self.io_timeout
+        };
         let req_frame = IpcFrame::request(request_id, request)?;
         let mut stream = UnixStream::connect(&self.socket_path)?;
-        stream.set_read_timeout(Some(self.io_timeout))?;
+        stream.set_read_timeout(Some(read_timeout))?;
         stream.set_write_timeout(Some(self.io_timeout))?;
         write_framed_ipc(&mut stream, &req_frame)?;
         let resp_frame = read_framed_ipc(&mut stream)?;

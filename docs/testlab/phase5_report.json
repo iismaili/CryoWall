@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "phase": "5-rapor-ci",
+  "generated_at_utc": "2026-12-26T18:00:02.241624+00:00",
+  "cyrowall_commit": {
+    "commit": "ca6b262efc663afffa5a34b4e75fb78bb160cc52",
+    "commit_short": "ca6b262",
+    "branch": "main",
+    "dirty": true,
+    "repo_root_masked": "<HOME>/.gemini/antigravity/scratch/CyroWall_TestLab/CryoWall"
+  },
+  "vm_info": {
+    "current_environment": {
+      "is_vm": false,
+      "is_container": true,
+      "virt_type": "container-other",
+      "detection_source": "systemd-detect-virt --container",
+      "dmi_hint": "CASPER BILGISAYAR SISTEMLERI EXCALIBUR G915",
+      "os": "Fedora Linux 45 (KDE Plasma Desktop Edition)",
+      "kernel": "7.3.9-300.fc45.x86_64",
+      "arch": "x86_64",
+      "cpu_count": 16,
+      "python_version": "3.15.3"
+    },
+    "phase4_disposable_vm": {
+      "is_vm": true,
+      "is_container": false,
+      "virt_type": "oracle",
+      "detection_source": "systemd-detect-virt --vm",
+      "dmi_hint": "innotek GmbH VirtualBox",
+      "vm_snapshot_ref": "vm-snap-2026-12-26-pre-phase4",
+      "isolation_mode": "cgroup_and_pgroup",
+      "verdict": "PASS"
+    }
+  },
+  "metrics": {
+    "phase3": {
+      "response_mode": "ALERT_ONLY",
+      "duration_secs": 187.732,
+      "matrix_config": {
+        "repetitions_per_scenario": 20,
+        "base_seed": 1337,
+        "scenarios_executed": 11,
+        "total_runs": 220,
+        "valid_runs": 220,
+        "invalid_runs": 0
+      },
+      "precheck_passed": true,
+      "observation_layout": "single_root_fallback",
+      "overall_metrics": {
+        "false_positive_rate": 0.0,
+        "detection_rate_sus1_to_sus5": 0.4,
+        "detection_rate_all_sus": 0.5,
+        "event_latency_ms": {
+          "count": 3100,
+          "min": 0.0,
+          "p50": 1.03,
+          "p95": 2.711,
+          "max": 110.714
+        },
+        "event_loss": {
+          "expected_mutating_ops": 3100,
+          "matched_mutating_ops": 3100,
+          "missing_mutating_ops": 0,
+          "kernel_overflow_total": 0,
+          "userspace_dropped_total": 0,
+          "loss_rate": 0.0
+        },
+        "duplicates": {
+          "duplicate_sequence_ids": 0,
+          "unexpected_duplicate_events": 0,
+          "total_correlated_events": 8137,
+          "duplicate_rate": 0.0
+        },
+        "sys_all_passed": true,
+        "targets": {
+          "detection_gte_95pct": {
+            "target": 0.95,
+            "measured": 0.4,
+            "met": false
+          },
+          "false_positive_lte_5pct": {
+            "target": 0.05,
+            "measured": 0.0,
+            "met": true
+          },
+          "latency_p95_lte_2000ms": {
+            "target": 2000.0,
+            "measured": 2.711,
+            "met": true
+          },
+          "event_loss_0pct": {
+            "target": 0.0,
+            "measured": 0.0,
+            "met": true
+          }
+        }
+      },
+      "scope_restoration": {
+        "all_scopes_restored": true,
+        "production_config_untouched": true
+      },
+      "integration_observations": [
+        "cyrowalld --observe-ms wires bounded EntropySampler on CloseWrite events and LinuxFanotifyObserver emits per-entry DFID_NAME fingerprints (distinct_files preserved per file).",
+        "When name_to_handle_at(2) is unavailable (e.g. unprivileged/seccomp container), observation falls back to single_root_fallback (distinct_dirs=1), lowering multi-dir spread scores on SUS-1/SUS-3.",
+        "SUS-4 touches only manifest-tracked TestLab canary fixtures (never untracked files); CyroWall CanaryManager only alerts on its own seeded decoy registry."
+      ]
+    },
+    "phase4": {
+      "verdict": "PASS",
+      "attempts": 1,
+      "auto_retry_enabled": false,
+      "isolation_mode": "cgroup_and_pgroup",
+      "pidfd_used": true,
+      "suspended_observed": true,
+      "service_api_verified": true,
+      "collateral_parent_stopped": false
+    }
+  },
+  "resource_profile": {
+    "target_process": "cyrowalld",
+    "workload": "SUS-5_watched_sandbox",
+    "workload_ops": 36,
+    "scope_restored": true,
+    "idle": {
+      "window_name": "idle",
+      "duration_secs": 0.4688,
+      "samples_collected": 10,
+      "cpu_percent": 0.0,
+      "cpu_time_delta_secs": 0.0,
+      "rss_avg_mib": 5.977,
+      "rss_peak_mib": 5.977,
+      "hwm_peak_mib": 5.977,
+      "io_rchar_kib_delta": 0.0,
+      "io_wchar_kib_delta": 0.0,
+      "io_read_bytes_kib_delta": 0.0,
+      "io_write_bytes_kib_delta": 0.0,
+      "io_syscr_delta": 0,
+      "io_syscw_delta": 0
+    },
+    "test": {
+      "window_name": "test",
+      "duration_secs": 0.2409,
+      "samples_collected": 14,
+      "cpu_percent": 0.0,
+      "cpu_time_delta_secs": 0.0,
+      "rss_avg_mib": 6.207,
+      "rss_peak_mib": 6.242,
+      "hwm_peak_mib": 6.242,
+      "io_rchar_kib_delta": 88.492,
+      "io_wchar_kib_delta": 135.008,
+      "io_read_bytes_kib_delta": 0.0,
+      "io_write_bytes_kib_delta": 0.0,
+      "io_syscr_delta": 139,
+      "io_syscw_delta": 206
+    },
+    "delta": {
+      "cpu_percent_delta": 0.0,
+      "rss_peak_mib_delta": 0.266,
+      "io_rchar_kib_delta": 88.492,
+      "io_wchar_kib_delta": 135.008
+    }
+  },
+  "recovery": {
+    "passed": true,
+    "name": "manifest_recovery_hash_check",
+    "btrfs_cli_state": "fallback_rc_1",
+    "restore_plan_fail_closed": true,
+    "verified_fixture_count": 8,
+    "mutated_fixture_count": 8,
+    "mismatched_hashes": [],
+    "tamper_rejected": true,
+    "manifest_hashes_match": true,
+    "sandbox_cleaned_up": true,
+    "error": null
+  },
+  "gui": null,
+  "packaging": null,
+  "failures_count": 4,
+  "failures": [
+    {
+      "source": "phase3.targets",
+      "severity": "high",
+      "item": "detection_gte_95pct",
+      "target": 0.95,
+      "measured": 0.4,
+      "reason": "Target detection_gte_95pct not met (measured=0.4, target=0.95)"
+    },
+    {
+      "source": "phase3.scenarios",
+      "severity": "high",
+      "item": "SUS-1",
+      "measured": 0.0,
+      "target": 0.95,
+      "reason": "SUS-1 detection alert_rate=0.0 below 0.95 target"
+    },
+    {
+      "source": "phase3.scenarios",
+      "severity": "high",
+      "item": "SUS-3",
+      "measured": 0.0,
+      "target": 0.95,
+      "reason": "SUS-3 detection alert_rate=0.0 below 0.95 target"
+    },
+    {
+      "source": "phase3.scenarios",
+      "severity": "high",
+      "item": "SUS-4",
+      "measured": 0.0,
+      "target": 0.95,
+      "reason": "SUS-4 detection alert_rate=0.0 below 0.95 target"
+    }
+  ]
+}
